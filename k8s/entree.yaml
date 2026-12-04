@@ -1,0 +1,33 @@
+# Seuls le front et les pages de connexion de Keycloak sont accessibles de l'extérieur.
+# Les microservices, leurs /metrics, la base, Kafka et la console Keycloak ne le sont pas.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: site
+  annotations:
+    cert-manager.io/cluster-issuer: autorite-locale
+    # Durée courte : le renouvellement automatique est ainsi éprouvé souvent
+    cert-manager.io/duration: 720h
+    cert-manager.io/renew-before: 240h
+    cert-manager.io/private-key-rotation-policy: Always
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [epouvante.localhost, auth.epouvante.localhost]
+      secretName: certificat-site
+  rules:
+    - host: epouvante.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: front, port: { number: 3000 } } }
+    - host: auth.epouvante.localhost
+      http:
+        paths:
+          - path: /realms/
+            pathType: Prefix
+            backend: { service: { name: keycloak, port: { number: 8080 } } }
+          - path: /resources/
+            pathType: Prefix
+            backend: { service: { name: keycloak, port: { number: 8080 } } }

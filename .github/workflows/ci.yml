@@ -182,3 +182,45 @@ jobs:
             done
             echo "- \`$image:$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
           done
+
+  deploiement:
+    name: Déploiement de vérification (Minikube)
+    # Installe les images publiées dans un cluster neuf, puis rejoue les parcours en HTTPS
+    if: github.event_name == 'push'
+    needs: publication
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: outils/creer-env.sh
+      - name: Déploiement
+        run: outils/minikube.sh deployer "$GITHUB_SHA"
+      - run: npm ci
+        working-directory: Front
+      - run: npx playwright install --with-deps chromium
+        working-directory: Front
+      - name: Tests dans un navigateur
+        run: npm run test:minikube
+        working-directory: Front
+      - name: État du cluster en cas d'échec
+        if: failure()
+        run: |
+          kubectl --context bloc-3-indiv get pods -A
+          kubectl --context bloc-3-indiv get events -n epouvante --sort-by=.lastTimestamp | tail -30
+          for app in front annonces notifications keycloak; do
+            kubectl --context bloc-3-indiv logs -n epouvante -l "app=$app" --tail=20 --prefix || true
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: rapport-playwright-minikube
+          path: |
+            Front/playwright-report
+            Front/test-results
+          if-no-files-found: ignore
+          retention-days: 7

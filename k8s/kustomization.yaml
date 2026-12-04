@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: epouvante
+resources:
+  - namespace.yaml
+  - reseau.yaml
+  - postgres.yaml
+  - kafka.yaml
+  - keycloak.yaml
+  - annonces.yaml
+  - notifications.yaml
+  - front.yaml
+  - entree.yaml
+
+configMapGenerator:
+  - name: adresses
+    literals:
+      - FRONT_URL=https://epouvante.localhost
+      - KEYCLOAK_URL=https://auth.epouvante.localhost
+  # Mêmes fichiers que Docker Compose
+  - name: postgres-init
+    files: [../Back/db/init/01-bases.sh]
+  - name: keycloak-realm
+    files: [../Back/keycloak/epouvante-realm.json]

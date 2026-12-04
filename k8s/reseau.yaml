@@ -1,0 +1,70 @@
+# Par défaut, aucun pod n'accepte de connexion. Chaque règle autorise seulement le nécessaire.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tout-refuser
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: front
+spec:
+  podSelector: { matchLabels: { app: front } }
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: traefik } }
+      ports:
+        - port: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keycloak
+spec:
+  podSelector: { matchLabels: { app: keycloak } }
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: traefik } }
+        - podSelector: { matchExpressions: [{ key: app, operator: In, values: [front, annonces, notifications] }] }
+      ports:
+        - port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: microservices
+spec:
+  podSelector: { matchExpressions: [{ key: app, operator: In, values: [annonces, notifications] }] }
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: front } }
+      ports:
+        - port: 3001
+        - port: 3002
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector: { matchLabels: { app: postgres } }
+  ingress:
+    - from:
+        - podSelector: { matchExpressions: [{ key: app, operator: In, values: [annonces, notifications, keycloak] }] }
+      ports:
+        - port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kafka
+spec:
+  podSelector: { matchLabels: { app: kafka } }
+  ingress:
+    - from:
+        - podSelector: { matchExpressions: [{ key: app, operator: In, values: [annonces, notifications] }] }
+      ports:
+        - port: 9092

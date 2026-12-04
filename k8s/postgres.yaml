@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  clusterIP: None
+  selector: { app: postgres }
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: postgres:17
+          # 5 réplicas d'annonces et 3 de notifications, avec 10 connexions chacun, plus Keycloak
+          args: ["-c", "max_connections=150"]
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: epouvante, key: POSTGRES_PASSWORD } }
+            - name: ANNONCES_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: epouvante, key: ANNONCES_DB_PASSWORD } }
+            - name: NOTIFICATIONS_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: epouvante, key: NOTIFICATIONS_DB_PASSWORD } }
+            - name: KEYCLOAK_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: epouvante, key: KEYCLOAK_DB_PASSWORD } }
+            - name: SONARQUBE_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: epouvante, key: SONARQUBE_DB_PASSWORD } }
+          ports:
+            - containerPort: 5432
+          # -h 127.0.0.1 : n'est prêt qu'une fois les scripts d'initialisation terminés
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, postgres] }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: donnees, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d }
+            - { name: temporaire, mountPath: /var/run/postgresql, subPath: run }
+            - { name: temporaire, mountPath: /tmp, subPath: tmp }
+      volumes:
+        - name: init
+          configMap: { name: postgres-init }
+        - name: temporaire
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: donnees
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 2Gi }

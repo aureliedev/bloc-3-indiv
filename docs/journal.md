@@ -233,3 +233,38 @@ Choix, difficultés et limites, notés étape par étape.
 - Les images de PostgreSQL, Keycloak et Kafka ne sont pas analysées. À faire pendant l'audit (étape 9).
 - 18 vulnérabilités de `tar` sont acceptées jusqu'au 1er mars 2027 (voir l'étape 5).
 - Le déploiement automatique n'existe pas encore : il viendra avec Minikube (étape 7).
+
+## Étape 7 : Minikube
+
+### Choix
+
+| Choix | Raison |
+|---|---|
+| Un cluster Minikube propre au projet | Les autres clusters du poste ne sont pas touchés. |
+| Images publiées par le pipeline, désignées par leur commit | Ce qui est déployé a été testé, et on peut revenir à une version précédente. |
+| Traefik comme entrée HTTPS | `ingress-nginx`, le plus connu, n'est plus maintenu depuis mars 2026. |
+| cert-manager avec une autorité locale | Les certificats sont créés et renouvelés seuls. En production, il suffirait de changer d'émetteur (Let's Encrypt). |
+| Seuls le site et les pages de connexion sont exposés | Les microservices, `/metrics`, la base, Kafka et la console Keycloak restent internes. |
+| Règles réseau : tout est refusé, sauf le nécessaire | Un front compromis n'atteint ni la base ni Kafka. |
+| Conteneurs sans root, sans droits particuliers | Le namespace refuse les autres (niveau *restricted*). |
+| Deux réplicas au minimum par service applicatif | Une mise à jour ou l'arrêt d'un pod ne coupe pas le site. |
+| 3 réplicas au plus pour `notifications` | Le sujet Kafka a 3 partitions : un quatrième ne recevrait rien. |
+| Déploiement de vérification dans le pipeline | Le pipeline installe les images dans un cluster neuf, puis rejoue les parcours. |
+
+Les mesures sont dans la [synthèse d'expérimentation](experimentation-kubernetes.md).
+
+### Difficultés
+
+- Kubernetes ajoute à chaque conteneur des variables portant le nom des services. Avec un service nommé `kafka`, Kafka prendrait `KAFKA_PORT` pour un réglage : cet ajout est désactivé.
+- Minikube changeait le cluster par défaut de `kubectl` au redémarrage : le script le rétablit.
+- Plusieurs ports du poste étaient utilisés par d'autres projets. Le front est passé sur 3200, Keycloak sur 8090, PostgreSQL sur 5440 et SonarQube sur 9020.
+
+### Limites
+
+- Un seul nœud, et un seul réplica de PostgreSQL, Kafka et Keycloak : leur arrêt coupe une partie du service.
+- Pas de sauvegarde de la base. À prévoir dans le plan de remédiation.
+- HTTPS s'arrête à Traefik : les échanges internes ne sont pas chiffrés.
+- Les secrets Kubernetes viennent de `Back/.env` et ne sont pas chiffrés dans le cluster.
+- L'en-tête HSTS n'est pas activé : avec une autorité locale, il pourrait bloquer l'accès au site.
+- Le déploiement sur le poste est lancé à la main : GitHub ne peut pas joindre le Mac.
+- Au premier démarrage, les microservices redémarrent quelques fois en attendant la base.

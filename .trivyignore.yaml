@@ -75,3 +75,9 @@ vulnerabilities:
     paths: [Back/package-lock.json]
     expired_at: 2027-03-01
     statement: tar ne sert qu'à l'installation et est absent des images
+
+misconfigurations:
+  - id: KSV-0014
+    paths: [k8s/keycloak.yaml]
+    expired_at: 2027-03-01
+    statement: Keycloak prépare sa configuration dans son propre dossier au démarrage ; il faudrait construire une image dédiée

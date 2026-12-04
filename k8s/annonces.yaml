@@ -1,0 +1,81 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: annonces
+spec:
+  selector: { app: annonces }
+  ports:
+    - port: 3001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: annonces
+spec:
+  # Pas de « replicas » : le nombre est géré par le HorizontalPodAutoscaler, plus bas.
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: annonces }
+  template:
+    metadata:
+      labels: { app: annonces }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: annonces
+          # VERSION est remplacé par outils/minikube.sh
+          image: ghcr.io/aureliedev/bloc-3-indiv-back-annonces:VERSION
+          env:
+            - { name: PORT, value: "3001" }
+            - { name: PGHOST, value: "postgres" }
+            - name: ANNONCES_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: epouvante, key: ANNONCES_DB_PASSWORD } }
+            - name: KEYCLOAK_URL
+              valueFrom: { configMapKeyRef: { name: adresses, key: KEYCLOAK_URL } }
+            - { name: KEYCLOAK_INTERNE_URL, value: "http://keycloak:8080" }
+            - { name: KAFKA_BROKERS, value: "kafka:9092" }
+          ports:
+            - containerPort: 3001
+          readinessProbe:
+            httpGet: { path: /ready, port: 3001 }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /health, port: 3001 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+          lifecycle:
+            # Laisse le temps de retirer ce pod de la répartition avant de l'arrêter.
+            preStop: { sleep: { seconds: 5 } }
+          resources:
+            requests: { cpu: 100m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: annonces
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: annonces }
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+  behavior:
+    # Réduit plus vite que les 5 minutes par défaut, pour la démonstration
+    scaleDown: { stabilizationWindowSeconds: 60 }

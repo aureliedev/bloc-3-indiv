@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -H localhost",
+    "dev": "next dev -H localhost -p 3200",
     "build": "next build",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
     "test:coverage": "mkdir -p coverage && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --experimental-test-coverage --test-coverage-exclude=\"test/**\" \"test/*.test.ts\"",
-    "test:e2e": "./e2e/lancer.sh"
+    "test:e2e": "./e2e/lancer.sh",
+    "test:minikube": "E2E_URL=https://epouvante.localhost playwright test --grep-invert \"panne|prolongée\""
   },
   "dependencies": {
     "jose": "^6.2.19",

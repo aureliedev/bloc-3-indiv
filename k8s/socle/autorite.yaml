@@ -1,0 +1,28 @@
+# Autorité de certification locale : « localhost » ne peut pas recevoir de certificat public.
+# En production, seul cet émetteur changerait (Let's Encrypt).
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: auto-signe
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: autorite-locale
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: Epouvante - autorite locale
+  secretName: autorite-locale
+  duration: 8760h
+  privateKey: { algorithm: ECDSA, size: 256 }
+  issuerRef: { name: auto-signe, kind: ClusterIssuer }
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: autorite-locale
+spec:
+  ca: { secretName: autorite-locale }

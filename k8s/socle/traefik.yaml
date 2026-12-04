@@ -1,0 +1,19 @@
+# Réglages du chart Helm de Traefik, l'entrée HTTPS du cluster
+service:
+  spec:
+    type: NodePort
+ports:
+  web:
+    nodePort: 30080
+    http:
+      redirections:
+        entryPoint: { to: websecure, scheme: https, permanent: true }
+  websecure:
+    nodePort: 30443
+ingressRoute:
+  dashboard: { enabled: false }
+providers:
+  kubernetesCRD: { enabled: false }
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { memory: 256Mi }

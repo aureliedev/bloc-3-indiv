@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: epouvante
+  labels:
+    # Kubernetes refuse tout conteneur qui tourne en root ou demande des droits particuliers.
+    pod-security.kubernetes.io/enforce: restricted

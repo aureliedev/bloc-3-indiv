@@ -2,13 +2,14 @@
 
 Prototype de la plateforme de **La Petite Maison de l'Épouvante** : un espace de troc où un membre publie un article à échanger ou à donner, et où les personnes intéressées par sa catégorie reçoivent une notification.
 
-Le projet avance par étapes. Le back, ses bases PostgreSQL, le front, la connexion par Keycloak les notifications par Kafka et le pipeline CI/CD sont en place. La suite : Minikube et observabilité.
+Le projet avance par étapes. Le back, ses bases PostgreSQL, le front, la connexion par Keycloak, les notifications par Kafka, le pipeline CI/CD et le déploiement sur Minikube sont en place. La suite : l'observabilité.
 
 | Dossier | Contenu | Technologies |
 |---|---|---|
 | [`Front/`](Front/) | Interface web | Next.js 16, React 19, TypeScript |
 | [`Back/`](Back/) | Microservices, base de données et messages | Node 24, Express 5, TypeScript, PostgreSQL 17, Kafka 4 |
 | [`.github/workflows/`](.github/workflows/) | Pipeline CI/CD | GitHub Actions |
+| [`k8s/`](k8s/) | Déploiement sur Kubernetes | Minikube, Traefik, cert-manager |
 | [`outils/`](outils/) | Scripts utilisés sur le poste et dans le pipeline | Bash, SonarQube, Trivy |
 | [`docs/`](docs/) | Journal des choix, difficultés et limites | Markdown |
 
@@ -16,6 +17,7 @@ Le projet avance par étapes. Le back, ses bases PostgreSQL, le front, la connex
 
 - Node.js 24 ou plus récent
 - Docker avec Docker Compose
+- Pour Kubernetes seulement : Minikube, kubectl et Helm
 
 ## Installation
 
@@ -38,7 +40,7 @@ cd Back
 npm run docker:up
 ```
 
-Ouvrez ensuite http://localhost:3000. Créez un compte, ou connectez-vous avec un compte de démonstration (mot de passe : `DEMO_PASSWORD`, dans `Back/.env`) :
+Ouvrez ensuite http://localhost:3200. Créez un compte, ou connectez-vous avec un compte de démonstration (mot de passe : `DEMO_PASSWORD`, dans `Back/.env`) :
 
 | Compte | Rôle |
 |---|---|
@@ -47,13 +49,13 @@ Ouvrez ensuite http://localhost:3000. Créez un compte, ou connectez-vous avec u
 
 | Service | Adresse | Conteneur |
 |---|---|---|
-| Front | http://localhost:3000 | `bloc-3-indiv-front` |
+| Front | http://localhost:3200 | `bloc-3-indiv-front` |
 | Microservice `annonces` | http://localhost:3001 | `bloc-3-indiv-back-annonces` |
 | Microservice `notifications` | http://localhost:3002 | `bloc-3-indiv-back-notifications` |
-| Keycloak | http://localhost:8080 | `bloc-3-indiv-keycloak` |
+| Keycloak | http://localhost:8090 | `bloc-3-indiv-keycloak` |
 | Kafka | `127.0.0.1:9094` | `bloc-3-indiv-kafka` |
-| PostgreSQL | `localhost:5432` | `bloc-3-indiv-postgres` |
-| SonarQube (seulement après `npm run sonar`) | http://localhost:9000 | `bloc-3-indiv-sonarqube` |
+| PostgreSQL | `localhost:5440` | `bloc-3-indiv-postgres` |
+| SonarQube (seulement après `npm run sonar`) | http://localhost:9020 | `bloc-3-indiv-sonarqube` |
 
 Pour développer avec rechargement automatique, arrêtez d'abord le conteneur concerné, depuis `Back` :
 
@@ -102,7 +104,7 @@ curl http://localhost:3001/annonces
 | `membre` | Publier, choisir ses centres d'intérêt, lire ses notifications | Automatique à la création du compte |
 | `admin` | Comme `membre`, et masquer une annonce | À la main, dans la console Keycloak |
 
-**Console Keycloak :** http://localhost:8080, utilisateur `admin`, mot de passe `KEYCLOAK_ADMIN_PASSWORD` (dans `Back/.env`). Ce compte gère Keycloak ; il n'a rien à voir avec le rôle `admin` du site.
+**Console Keycloak :** http://localhost:8090, utilisateur `admin`, mot de passe `KEYCLOAK_ADMIN_PASSWORD` (dans `Back/.env`). Ce compte gère Keycloak ; il n'a rien à voir avec le rôle `admin` du site.
 
 **Donner le rôle `admin` :** dans la console, choisissez le realm `epouvante`, puis *Users*, la personne, *Role mapping* et *Assign role*. Elle doit ensuite se reconnecter.
 
@@ -135,6 +137,7 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
 | `Front` | `npm run typecheck` | Vérifie les types |
 | `Front` | `npm test` | Lance les tests unitaires |
 | `Front` | `npm run test:coverage` | Lance les tests unitaires et mesure la couverture |
+| `Front` | `npm run test:minikube` | Teste le site déployé sur Minikube (y crée des annonces d'essai) |
 | `Front` | `npm run test:e2e` | Teste l'application dans un navigateur, sur une pile Docker jetable |
 | `Back` | `npm run docker:up` | Construit et démarre tous les conteneurs |
 | `Back` | `npm run docker:down` | Arrête les conteneurs en conservant la base |
@@ -163,12 +166,43 @@ Le [pipeline](.github/workflows/ci.yml) se lance à chaque push sur `dev` ou `ma
 | Qualité du code (SonarQube) | Note inférieure à A, couverture sous 80 % ou plus de 3 % de code dupliqué |
 | Images Docker | Un test dans un navigateur échoue, ou une image est vulnérable |
 | Publication (push uniquement) | Une des étapes précédentes a échoué |
+| Déploiement de vérification (push uniquement) | Les images publiées ne fonctionnent pas dans un cluster Minikube neuf |
 
 Les images publiées sont `ghcr.io/aureliedev/bloc-3-indiv-front`, `-back-annonces` et `-back-notifications`, pour processeur ARM. Chacune porte l'identifiant du commit et le nom de la branche.
 
-**SonarQube sur le poste :** `npm run sonar`, depuis `Back`, puis http://localhost:9000 (utilisateur `admin`, mot de passe `SONARQUBE_ADMIN_PASSWORD` dans `Back/.env`). Il utilise environ 2,4 Go de mémoire.
+**SonarQube sur le poste :** `npm run sonar`, depuis `Back`, puis http://localhost:9020 (utilisateur `admin`, mot de passe `SONARQUBE_ADMIN_PASSWORD` dans `Back/.env`). Il utilise environ 2,4 Go de mémoire.
 
 **Accepter une vulnérabilité :** ajoutez-la dans [`.trivyignore.yaml`](.trivyignore.yaml), avec une raison et une date de fin.
+
+## Kubernetes (Minikube)
+
+```bash
+outils/minikube.sh deployer            # dernier commit poussé sur dev (faites « git fetch » avant)
+outils/minikube.sh deployer <commit>   # un commit précis, par exemple pour revenir en arrière
+outils/minikube.sh arreter             # conserve les données
+outils/minikube.sh supprimer           # supprime le cluster et ses données
+```
+
+Le script crée un cluster séparé, nommé `bloc-3-indiv`, et y installe les images publiées par le pipeline. Le site est sur **https://epouvante.localhost**, avec les mêmes comptes que Docker Compose mais une base différente. Les deux peuvent tourner ensemble ; le cluster utilise environ 3 Go de mémoire.
+
+**Certificat :** le navigateur affiche un avertissement, car le certificat vient d'une autorité locale. Vous pouvez l'accepter, ou faire confiance à cette autorité sur macOS :
+
+```bash
+outils/minikube.sh certificat
+security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db autorite-locale.crt
+```
+
+**Suivre le cluster :**
+
+```bash
+kubectl --context bloc-3-indiv -n epouvante get pods,hpa
+```
+
+**Console Keycloak :** elle n'est pas exposée. Lancez la commande suivante, puis ouvrez http://localhost:8091/admin/.
+
+```bash
+kubectl --context bloc-3-indiv -n epouvante port-forward svc/keycloak 8091:8080
+```
 
 ## Base de données
 
@@ -185,4 +219,4 @@ Un seul serveur PostgreSQL héberge une base par service. Chaque base a son prop
 
 **Repartir de zéro :** `docker compose down -v`, depuis `Back`, supprime définitivement toutes les données. Les bases sont recréées au démarrage suivant.
 
-Si le port 5432 est déjà utilisé, changez `PGPORT` dans `Back/.env`, puis relancez `npm run docker:up`.
+Si le port 5440 est déjà utilisé, changez `PGPORT` dans `Back/.env`, puis relancez `npm run docker:up`.

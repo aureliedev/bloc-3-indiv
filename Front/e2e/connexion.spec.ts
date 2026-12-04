@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { publier, reglerDureeJeton, saisirIdentifiants, seConnecter } from "./outils";
 
 const cookieSession = async (page: Page) =>
-  (await page.context().cookies("http://localhost:3100")).find((c) => c.name === "session");
+  (await page.context().cookies()).find((c) => c.name === "session");
 
 test("un mauvais mot de passe est refusé", async ({ page }) => {
   await page.goto("/auth/connexion");
@@ -38,6 +38,7 @@ test("le cookie de session est protégé et ne peut pas être modifié", async (
   await seConnecter(page, "alice");
   const cookie = (await cookieSession(page))!;
   expect(cookie.httpOnly).toBe(true);
+  expect(cookie.secure).toBe(page.url().startsWith("https:"));
   expect(cookie.sameSite).toBe("Lax");
   expect(cookie.value).not.toContain("alice");
 

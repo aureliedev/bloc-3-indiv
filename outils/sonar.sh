@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-URL=http://127.0.0.1:9000
+URL=http://127.0.0.1:9020
 PROJET=bloc-3-indiv
 SEUIL=Epouvante
 
