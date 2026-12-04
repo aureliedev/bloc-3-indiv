@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { authentificationSimulee, creerApplication, schemaAnnoncePubliee } from "@epouvante/commun";
 import { pino } from "pino";
 import { ServiceAnnonces, type Annonce } from "../src/annonce.ts";
-import { DepotAnnoncesMemoire } from "../src/depot-memoire.ts";
+import { DepotAnnoncesMemoire } from "./depot-memoire.ts";
 import { creerRoutes } from "../src/routes.ts";
 
 const valide = { titre: "Figurine Nosferatu", categorie: "figurine", type: "echange" };

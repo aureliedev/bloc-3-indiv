@@ -34,3 +34,41 @@ Choix, difficultés et limites, notés étape par étape.
 - Publier une annonce ne crée pas encore de notification : l'événement est seulement journalisé (étape 5).
 - `GET /annonces` renvoie toutes les annonces. Une pagination sera nécessaire avant les tests de charge.
 - `/metrics` est accessible sans authentification : il ne devra pas être exposé par l'Ingress (étape 7).
+
+## Étape 2 : base de données
+
+### Choix
+
+| Choix | Raison |
+|---|---|
+| Une base et un utilisateur par service, sur un seul serveur | Les données restent isolées sans lancer un serveur par service. En production, on séparerait les serveurs. |
+| `REVOKE CONNECT ... FROM PUBLIC` sur chaque base | Par défaut, PostgreSQL laisse tout utilisateur se connecter à toutes les bases. |
+| Migrations SQL appliquées au démarrage, dans une transaction | Le schéma est versionné avec le code. En cas d'erreur, la base reste dans son état initial. |
+| Verrou PostgreSQL pendant les migrations | Plusieurs réplicas peuvent démarrer en même temps sur Kubernetes : un seul migre, les autres attendent. |
+| Requêtes SQL paramétrées, sans ORM | Peu de requêtes, toutes simples. Les paramètres protègent des injections SQL. |
+| Contraintes `CHECK` et `UNIQUE` en base | Les règles essentielles tiennent même si le code a un défaut. L'absence de doublon résiste aux ajouts simultanés. |
+| `/health` et `/ready` séparés | Si la base tombe, Kubernetes doit cesser d'envoyer du trafic au service, pas le redémarrer. |
+
+### Tests
+
+- Les mêmes tests de stockage s'exécutent sur la version en mémoire et sur PostgreSQL : la doublure utilisée par les tests rapides se comporte donc comme la vraie base.
+- Testcontainers démarre un PostgreSQL jetable, initialisé par le vrai script `db/init`.
+
+### Résultats
+
+- 44 tests réussis, dont 11 sur PostgreSQL ; 95,2 % de lignes couvertes.
+- Les données survivent à la suppression et à la recréation des conteneurs.
+- Base arrêtée : `/health` répond 200, `/ready` répond 503, et le service repart seul au retour de la base.
+- L'utilisateur `annonces` est refusé sur la base `notifications`.
+
+### Difficultés
+
+- Les scripts d'initialisation de l'image PostgreSQL ne s'exécutent qu'à la création du volume. Il a fallu le recréer (il était vide) ; la base `keycloak` est donc créée dès maintenant.
+- `npm audit` signale 6 vulnérabilités modérées dans les dépendances de Testcontainers. Elles ne concernent que les tests : `npm audit --omit=dev` n'en trouve aucune. La correction proposée par npm imposerait une ancienne version de Testcontainers, elle n'a pas été appliquée.
+
+### Limites
+
+- Les limites « données en mémoire » de l'étape 1 sont levées ; les autres restent valables.
+- L'annonce est enregistrée, puis l'événement est émis : une panne entre les deux perdrait la notification. À traiter avec Kafka (étape 5), par exemple avec une table d'envoi (*transactional outbox*).
+- Les échanges avec PostgreSQL ne sont pas chiffrés, et l'utilisateur d'un service est propriétaire de ses tables. À reprendre dans le plan de remédiation.
+- Aucune sauvegarde n'est en place.

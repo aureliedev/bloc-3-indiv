@@ -9,6 +9,7 @@ import { authentificationSimulee, choisirAuthentification, creerApplication } fr
 describe("socle commun", () => {
   let url: string;
   let fermer: () => void;
+  let basePrete = true;
   const logs: string[] = [];
 
   before(async () => {
@@ -20,7 +21,15 @@ describe("socle commun", () => {
       res.json(req.body);
     });
     const logger = pino({}, { write: (ligne: string) => void logs.push(ligne) });
-    const app = creerApplication({ service: "test", logger, authentification: authentificationSimulee, routes });
+    const app = creerApplication({
+      service: "test",
+      logger,
+      authentification: authentificationSimulee,
+      routes,
+      estPret: async () => {
+        if (!basePrete) throw new Error("base coupée");
+      },
+    });
     const serveur = app.listen(0);
     await once(serveur, "listening");
     url = `http://127.0.0.1:${(serveur.address() as AddressInfo).port}`;
@@ -37,6 +46,13 @@ describe("socle commun", () => {
     assert.deepEqual(await res.json(), { statut: "ok", service: "test" });
     assert.equal(res.headers.get("x-content-type-options"), "nosniff");
     assert.equal(res.headers.get("x-powered-by"), null);
+  });
+
+  it("se déclare non prêt si la base est coupée, tout en restant vivant", async () => {
+    assert.equal((await fetch(`${url}/ready`)).status, 200);
+    basePrete = false;
+    assert.equal((await fetch(`${url}/ready`)).status, 503);
+    assert.equal((await fetch(`${url}/health`)).status, 200);
   });
 
   it("cache le détail d'une erreur inattendue au client, mais le journalise", async () => {

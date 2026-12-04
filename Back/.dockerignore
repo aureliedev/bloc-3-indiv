@@ -2,5 +2,5 @@
 **/test
 .env
 .env.*
-db
+/db
 *.log

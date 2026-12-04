@@ -1,4 +1,5 @@
 import type { Express } from "express";
+import type { Pool } from "pg";
 import { pino, type Logger } from "pino";
 
 export function creerLogger(service: string): Logger {
@@ -10,7 +11,7 @@ export function creerLogger(service: string): Logger {
 }
 
 /** Démarre le serveur et termine les requêtes en cours avant l'arrêt du conteneur. */
-export function demarrer(app: Express, port: number, logger: Logger): void {
+export function demarrer(app: Express, port: number, logger: Logger, pool: Pool): void {
   const serveur = app.listen(port, (err) => {
     if (err) {
       logger.fatal({ err }, "démarrage impossible");
@@ -22,7 +23,7 @@ export function demarrer(app: Express, port: number, logger: Logger): void {
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
     process.once(signal, () => {
       logger.info({ signal }, "arrêt demandé");
-      serveur.close(() => process.exit(0));
+      serveur.close(() => void pool.end().finally(() => process.exit(0)));
       setTimeout(() => process.exit(1), 8000).unref();
     });
   }

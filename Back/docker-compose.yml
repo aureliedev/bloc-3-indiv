@@ -7,14 +7,19 @@ services:
       args:
         SERVICE: annonces
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       PORT: 3001
+      PGHOST: postgres
+      ANNONCES_DB_PASSWORD: ${ANNONCES_DB_PASSWORD:?}
       # Identité simulée par en-têtes jusqu'à Keycloak : ports ouverts en local uniquement
       AUTH_MODE: simulee
     ports:
       - "127.0.0.1:3001:3001"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/ready"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -25,14 +30,19 @@ services:
       args:
         SERVICE: notifications
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       PORT: 3002
+      PGHOST: postgres
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?}
       # Identité simulée par en-têtes jusqu'à Keycloak : ports ouverts en local uniquement
       AUTH_MODE: simulee
     ports:
       - "127.0.0.1:3002:3002"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/ready"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -41,12 +51,11 @@ services:
     image: postgres:17
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${PGUSER:?}
-      POSTGRES_PASSWORD: ${PGPASSWORD:?}
-      POSTGRES_DB: ${PGDATABASE:?}
-      SONAR_DB_USER: ${SONAR_DB_USER:?}
-      SONAR_DB_PASSWORD: ${SONAR_DB_PASSWORD:?}
-      SONAR_DB_NAME: ${SONAR_DB_NAME:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      ANNONCES_DB_PASSWORD: ${ANNONCES_DB_PASSWORD:?}
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      SONARQUBE_DB_PASSWORD: ${SONARQUBE_DB_PASSWORD:?}
     ports:
       - "127.0.0.1:${PGPORT:-5432}:5432"
     volumes:
@@ -54,7 +63,7 @@ services:
       - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # -h 127.0.0.1 : n'est prêt qu'une fois les scripts d'initialisation terminés
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 10

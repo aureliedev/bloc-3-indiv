@@ -14,7 +14,8 @@
     "dev:annonces": "npm run dev -w @epouvante/annonces",
     "dev:notifications": "npm run dev -w @epouvante/notifications",
     "typecheck": "tsc",
-    "test": "node --test \"packages/*/test/**/*.test.ts\" \"services/*/test/**/*.test.ts\"",
+    "test": "node --test \"packages/*/test/*.test.ts\" \"services/*/test/*.test.ts\"",
+    "test:integration": "node --test \"packages/*/test/integration/*.test.ts\" \"services/*/test/integration/*.test.ts\"",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude=\"**/test/**\" --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 \"packages/*/test/**/*.test.ts\" \"services/*/test/**/*.test.ts\"",
     "docker:up": "docker compose up -d --build --wait",
     "docker:down": "docker compose down",
@@ -24,6 +25,8 @@
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.4",
+    "@types/pg": "^8.23.1",
+    "testcontainers": "^12.2.2",
     "typescript": "^5.9.3"
   }
 }

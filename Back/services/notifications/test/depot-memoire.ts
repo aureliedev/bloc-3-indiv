@@ -1,7 +1,7 @@
 import type { Categorie } from "@epouvante/commun";
-import type { DepotNotifications, Notification } from "./notification.ts";
+import type { DepotNotifications, Notification } from "../src/notification.ts";
 
-/** Stockage temporaire, perdu à l'arrêt. Remplacé par PostgreSQL à l'étape 2. */
+/** Doublure de test : même comportement que PostgreSQL (voir contrat-depot.ts), sans Docker. */
 export class DepotNotificationsMemoire implements DepotNotifications {
   readonly #interets = new Map<string, Categorie[]>();
   readonly #notifications: Notification[] = [];

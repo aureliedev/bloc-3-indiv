@@ -10,10 +10,12 @@ interface Options {
   logger: Logger;
   authentification: RequestHandler;
   routes: Router;
+  /** Échoue si une dépendance indispensable (la base) est inaccessible. */
+  estPret?: () => Promise<unknown>;
 }
 
 /** Socle commun aux microservices : sécurité HTTP, logs, métriques, santé et erreurs. */
-export function creerApplication({ service, logger, authentification, routes }: Options): Express {
+export function creerApplication({ service, logger, authentification, routes, estPret }: Options): Express {
   const app = express();
   const registre = new Registry();
   registre.setDefaultLabels({ service });
@@ -24,11 +26,22 @@ export function creerApplication({ service, logger, authentification, routes }: 
   app.get("/health", (_req, res) => {
     res.json({ statut: "ok", service });
   });
+  // /health : le processus répond. /ready : il peut traiter des requêtes.
+  // Distincts pour que Kubernetes ne redémarre pas le service quand seule la base est en panne.
+  app.get("/ready", async (_req, res) => {
+    try {
+      await estPret?.();
+      res.json({ statut: "pret", service });
+    } catch (err) {
+      logger.warn({ err }, "service non prêt");
+      res.status(503).json({ statut: "indisponible", service });
+    }
+  });
   app.get("/metrics", async (_req, res) => {
     res.type(registre.contentType).send(await registre.metrics());
   });
 
-  // Placé après /health et /metrics, pour ne pas noyer les logs sous les sondes.
+  // Placé après les routes techniques, pour ne pas noyer les logs sous les sondes.
   app.use(observer(logger, registre));
   app.use(express.json({ limit: "20kb" }));
   app.use(authentification);

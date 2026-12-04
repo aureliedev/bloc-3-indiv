@@ -2,7 +2,7 @@
 
 Prototype de la plateforme de **La Petite Maison de l'Épouvante** : un espace de troc où un membre publie un article à échanger ou à donner, et où les personnes intéressées par sa catégorie reçoivent une notification.
 
-Le projet avance par étapes. Le back est en place, avec des données encore stockées en mémoire. La suite : PostgreSQL, front, Keycloak, Kafka, CI/CD, Minikube et observabilité.
+Le projet avance par étapes. Le back et ses bases PostgreSQL sont en place. La suite : front, Keycloak, Kafka, CI/CD, Minikube et observabilité.
 
 | Dossier | Contenu | Technologies |
 |---|---|---|
@@ -24,7 +24,7 @@ Depuis la racine du projet :
 (cd Back && npm install && cp -n .env.example .env)
 ```
 
-Remplacez ensuite les deux mots de passe `change-me` dans `Back/.env` **avant** le premier démarrage de la base : ils sont enregistrés à sa création. Ce fichier est ignoré par Git.
+Remplacez ensuite tous les mots de passe `change-me` dans `Back/.env` **avant** le premier démarrage de la base : ils sont enregistrés à sa création. Utilisez une valeur différente pour chacun (par exemple avec `openssl rand -hex 16`). Ce fichier est ignoré par Git.
 
 ## Lancement
 
@@ -61,7 +61,9 @@ Pour développer un microservice avec rechargement automatique, arrêtez son con
 | `notifications` | `GET /interets` | connecté | Lire ses centres d'intérêt |
 | `notifications` | `PUT /interets` | connecté | Remplacer ses centres d'intérêt |
 | `notifications` | `GET /notifications` | connecté | Lire ses notifications |
-| les deux | `GET /health`, `GET /metrics` | technique | État et métriques Prometheus |
+| les deux | `GET /health` | technique | Le service répond |
+| les deux | `GET /ready` | technique | Le service accède à sa base (503 sinon) |
+| les deux | `GET /metrics` | technique | Métriques Prometheus |
 
 Catégories : `figurine`, `jeu`, `film`, `bd`, `fanzine`, `goodie`. Types d'annonce : `echange`, `don`.
 
@@ -85,20 +87,25 @@ curl -X POST http://localhost:3001/annonces \
 | `Back` | `npm run docker:down` | Arrête les conteneurs en conservant la base |
 | `Back` | `npm run dev:annonces` | Lance `annonces` avec rechargement automatique |
 | `Back` | `npm run dev:notifications` | Lance `notifications` avec rechargement automatique |
-| `Back` | `npm test` | Lance les tests |
-| `Back` | `npm run test:coverage` | Lance les tests et échoue sous 80 % de couverture |
+| `Back` | `npm test` | Lance les tests rapides, sans Docker |
+| `Back` | `npm run test:integration` | Lance les tests sur un PostgreSQL jetable (Docker requis) |
+| `Back` | `npm run test:coverage` | Lance tous les tests et échoue sous 80 % de couverture (Docker requis) |
 | `Back` | `npm run typecheck` | Vérifie les types |
 | `Back` | `npm run db:up` / `db:down` | Démarre / arrête PostgreSQL seul |
 
 ## Base de données
 
-Le serveur PostgreSQL héberge deux bases, créées au premier démarrage :
+Un seul serveur PostgreSQL héberge une base par service. Chaque base a son propre utilisateur, du même nom, qui ne peut pas se connecter aux autres.
 
-| Base | Utilisateur | Usage |
-|---|---|---|
-| `app` | `app` | Pas encore utilisée : remplacée à l'étape 2 par une base par microservice |
-| `sonarqube` | `sonar` | SonarQube |
+| Base | Contenu |
+|---|---|
+| `annonces` | Table `annonces` |
+| `notifications` | Tables `interets` et `notifications` |
+| `keycloak` | Vide, prête pour Keycloak |
+| `sonarqube` | Vide, prête pour SonarQube |
 
-SonarQube n'est pas encore installé ; seule sa base est prête.
+**Migrations :** chaque service applique au démarrage les fichiers SQL de son dossier `migrations/` qui ne l'ont pas encore été. Pour modifier une table, ajoutez un fichier (`002_….sql`) ; ne modifiez jamais un fichier déjà appliqué.
 
-Si le port 5432 est déjà utilisé, changez `PGPORT` dans `Back/.env`, puis relancez `npm run db:up`.
+**Repartir de zéro :** `docker compose down -v`, depuis `Back`, supprime définitivement toutes les données. Les bases sont recréées au démarrage suivant.
+
+Si le port 5432 est déjà utilisé, changez `PGPORT` dans `Back/.env`, puis relancez `npm run docker:up`.

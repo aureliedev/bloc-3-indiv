@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { authentificationSimulee, creerApplication, type AnnoncePubliee } from "@epouvante/commun";
 import { pino } from "pino";
-import { DepotNotificationsMemoire } from "../src/depot-memoire.ts";
+import { DepotNotificationsMemoire } from "./depot-memoire.ts";
 import { ServiceNotifications, type Notification } from "../src/notification.ts";
 import { creerRoutes } from "../src/routes.ts";
 
@@ -84,7 +84,7 @@ describe("API notifications", () => {
   it("enregistre, dédoublonne puis remplace les centres d'intérêt", async () => {
     assert.deepEqual(await lire("/interets", "bob"), { categories: [] });
     assert.equal((await choisir({ categories: ["film", "film", "bd"] })).status, 200);
-    assert.deepEqual(await lire("/interets", "bob"), { categories: ["film", "bd"] });
+    assert.deepEqual(await lire("/interets", "bob"), { categories: ["bd", "film"] });
     await choisir({ categories: ["jeu"] });
     assert.deepEqual(await lire("/interets", "bob"), { categories: ["jeu"] });
   });

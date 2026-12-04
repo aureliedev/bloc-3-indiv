@@ -1,7 +1,7 @@
 import type { Categorie } from "@epouvante/commun";
-import type { Annonce, DepotAnnonces } from "./annonce.ts";
+import type { Annonce, DepotAnnonces } from "../src/annonce.ts";
 
-/** Stockage temporaire, perdu à l'arrêt. Remplacé par PostgreSQL à l'étape 2. */
+/** Doublure de test : même comportement que PostgreSQL (voir contrat-depot.ts), sans Docker. */
 export class DepotAnnoncesMemoire implements DepotAnnonces {
   readonly #annonces = new Map<string, Annonce>();
 

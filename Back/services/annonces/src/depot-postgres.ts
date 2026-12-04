@@ -1,0 +1,43 @@
+import type { Categorie } from "@epouvante/commun";
+import type { Pool } from "pg";
+import type { Annonce, DepotAnnonces } from "./annonce.ts";
+
+type Ligne = Omit<Annonce, "publieeLe"> & { publieeLe: Date };
+
+const colonnes = `id, auteur_id AS "auteurId", titre, description, categorie, type, statut, publiee_le AS "publieeLe"`;
+
+const versAnnonce = (ligne: Ligne): Annonce => ({ ...ligne, publieeLe: ligne.publieeLe.toISOString() });
+
+export class DepotAnnoncesPostgres implements DepotAnnonces {
+  readonly #pool: Pool;
+
+  constructor(pool: Pool) {
+    this.#pool = pool;
+  }
+
+  async ajouter(a: Annonce): Promise<void> {
+    await this.#pool.query(
+      `INSERT INTO annonces (id, auteur_id, titre, description, categorie, type, statut, publiee_le)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [a.id, a.auteurId, a.titre, a.description, a.categorie, a.type, a.statut, a.publieeLe],
+    );
+  }
+
+  async listerPubliees(categorie?: Categorie): Promise<Annonce[]> {
+    const { rows } = await this.#pool.query<Ligne>(
+      `SELECT ${colonnes} FROM annonces
+       WHERE statut = 'publiee' ${categorie ? "AND categorie = $1" : ""}
+       ORDER BY publiee_le DESC`,
+      categorie ? [categorie] : [],
+    );
+    return rows.map(versAnnonce);
+  }
+
+  async masquer(id: string): Promise<Annonce | undefined> {
+    const { rows } = await this.#pool.query<Ligne>(
+      `UPDATE annonces SET statut = 'masquee' WHERE id = $1 RETURNING ${colonnes}`,
+      [id],
+    );
+    return rows[0] && versAnnonce(rows[0]);
+  }
+}

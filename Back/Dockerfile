@@ -15,6 +15,7 @@ WORKDIR /app
 COPY --from=dependances /app ./
 COPY packages/commun/src packages/commun/src
 COPY services/${SERVICE}/src services/${SERVICE}/src
+COPY services/${SERVICE}/migrations services/${SERVICE}/migrations
 WORKDIR /app/services/${SERVICE}
 USER node
 CMD ["node", "src/index.ts"]
