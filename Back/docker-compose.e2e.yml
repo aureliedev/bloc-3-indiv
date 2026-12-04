@@ -9,6 +9,8 @@ services:
   keycloak:
     ports: !override
       - "127.0.0.1:8180:8080"
+  kafka:
+    ports: !reset []
   annonces:
     ports: !reset []
   notifications:

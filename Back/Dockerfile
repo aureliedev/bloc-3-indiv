@@ -6,7 +6,10 @@ COPY package.json package-lock.json ./
 COPY packages/commun/package.json packages/commun/
 COPY services/annonces/package.json services/annonces/
 COPY services/notifications/package.json services/notifications/
-RUN npm ci --omit=dev --workspace=@epouvante/commun --workspace=@epouvante/${SERVICE}
+# tar et node-pre-gyp ne servent qu'à installer le client Kafka. Ils sont retirés, car tar a des
+# vulnérabilités connues dont la correction (tar 8) est incompatible avec node-pre-gyp.
+RUN npm ci --omit=dev --workspace=@epouvante/commun --workspace=@epouvante/${SERVICE} \
+  && rm -rf node_modules/tar node_modules/@mapbox/node-pre-gyp node_modules/.bin/node-pre-gyp
 
 FROM node:24-alpine
 ARG SERVICE

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ID_BOB, arreterAnnonces, publier, relancerAnnonces, seConnecter, simulerNotification } from "./outils";
+import { arreterAnnonces, publier, relancerAnnonces, seConnecter } from "./outils";
 
 test("un visiteur consulte les annonces, mais doit se connecter pour le reste", async ({ page }) => {
   await page.goto("/");
@@ -16,7 +16,7 @@ test("un membre publie une annonce, visible et filtrable par tous", async ({ pag
 
   await page.getByRole("link", { name: "Annonces", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Suspiria en Blu-ray" })).toBeVisible();
-  await expect(page.getByText("Proposé par alice")).toBeVisible();
+  await expect(page.getByRole("article").filter({ hasText: "Suspiria en Blu-ray" })).toContainText("Proposé par alice");
 
   await page.getByRole("link", { name: "Jeux" }).click();
   await expect(page.getByText("Aucune annonce pour le moment.")).toBeVisible();
@@ -58,17 +58,6 @@ test("un membre choisit ses centres d'intérêt et les retrouve", async ({ page 
   await expect(page.getByLabel("Films")).toBeChecked();
   await expect(page.getByLabel("Jeux")).toBeChecked();
   await expect(page.getByLabel("Figurines")).not.toBeChecked();
-});
-
-test("un membre ne voit que ses propres notifications", async ({ page }) => {
-  simulerNotification(ID_BOB, "Profondo rosso");
-  await seConnecter(page, "bob");
-  await page.goto("/notifications");
-  await expect(page.getByText("Nouvelle annonce : Profondo rosso")).toBeVisible();
-
-  await seConnecter(page, "alice");
-  await page.goto("/notifications");
-  await expect(page.getByText("Aucune notification.")).toBeVisible();
 });
 
 test("seul un admin peut masquer une annonce", async ({ page }) => {

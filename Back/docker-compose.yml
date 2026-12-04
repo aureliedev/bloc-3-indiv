@@ -47,6 +47,7 @@ services:
       ANNONCES_DB_PASSWORD: ${ANNONCES_DB_PASSWORD:?}
       KEYCLOAK_URL: ${KEYCLOAK_URL:?}
       KEYCLOAK_INTERNE_URL: http://keycloak:8080
+      KAFKA_BROKERS: kafka:9092
     ports:
       - "127.0.0.1:3001:3001"
     healthcheck:
@@ -72,6 +73,7 @@ services:
       NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?}
       KEYCLOAK_URL: ${KEYCLOAK_URL:?}
       KEYCLOAK_INTERNE_URL: http://keycloak:8080
+      KAFKA_BROKERS: kafka:9092
     ports:
       - "127.0.0.1:3002:3002"
     healthcheck:
@@ -119,6 +121,39 @@ services:
       timeout: 3s
       retries: 30
 
+  kafka:
+    container_name: ${COMPOSE_PROJECT_NAME}-kafka
+    image: apache/kafka:4.3.2
+    restart: unless-stopped
+    environment:
+      # Un seul nœud, à la fois broker et contrôleur (mode KRaft, sans ZooKeeper)
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # INTERNE pour les conteneurs, LOCAL pour les services lancés sur la machine (npm run dev:…)
+      KAFKA_LISTENERS: INTERNE://:9092,CONTROLLER://:9093,LOCAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNE://kafka:9092,LOCAL://127.0.0.1:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNE:PLAINTEXT,CONTROLLER:PLAINTEXT,LOCAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNE
+      # Un seul nœud : pas de réplication possible
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    ports:
+      - "127.0.0.1:9094:9094"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME}-postgres
     image: postgres:17
@@ -143,3 +178,4 @@ services:
 
 volumes:
   postgres_data:
+  kafka_data:

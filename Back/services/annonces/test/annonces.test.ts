@@ -17,18 +17,15 @@ const sansRole = await connecter("zoe");
 describe("API annonces", () => {
   let url: string;
   let fermer: () => void;
-  let evenements: unknown[];
+  let depot: DepotAnnoncesMemoire;
 
   beforeEach(async () => {
-    evenements = [];
-    const service = new ServiceAnnonces(new DepotAnnoncesMemoire(), async (e) => {
-      evenements.push(e);
-    });
+    depot = new DepotAnnoncesMemoire();
     const app = creerApplication({
       service: "annonces",
       logger: pino({ level: "silent" }),
       authentification: authentificationTest,
-      routes: creerRoutes(service),
+      routes: creerRoutes(new ServiceAnnonces(depot)),
     });
     const serveur = app.listen(0);
     await once(serveur, "listening");
@@ -36,6 +33,12 @@ describe("API annonces", () => {
     fermer = () => serveur.close();
   });
   afterEach(() => fermer());
+
+  const lireEvenements = async () => {
+    const evenements: unknown[] = [];
+    await depot.transmettreEvenements(async (lot) => void evenements.push(...lot));
+    return evenements;
+  };
 
   const publier = (corps: object, headers: Record<string, string> = membre) =>
     fetch(`${url}/annonces`, {
@@ -55,6 +58,7 @@ describe("API annonces", () => {
     assert.equal(annonce.auteurPseudo, "alice");
     assert.equal(annonce.statut, "publiee");
 
+    const evenements = await lireEvenements();
     assert.equal(evenements.length, 1);
     assert.equal(schemaAnnoncePubliee.parse(evenements[0]).annonceId, annonce.id);
   });
@@ -69,7 +73,7 @@ describe("API annonces", () => {
   it("refuse la publication sans connexion (401) et sans le rôle membre (403)", async () => {
     assert.equal((await publier(valide, {})).status, 401);
     assert.equal((await publier(valide, sansRole)).status, 403);
-    assert.equal(evenements.length, 0);
+    assert.deepEqual(await lireEvenements(), []);
   });
 
   for (const champ of ["titre", "categorie", "type"] as const) {
@@ -79,7 +83,7 @@ describe("API annonces", () => {
       assert.equal(res.status, 400);
       const corps = (await res.json()) as { details: { champ: string }[] };
       assert.deepEqual(corps.details.map((d) => d.champ), [champ]);
-      assert.equal(evenements.length, 0);
+      assert.deepEqual(await lireEvenements(), []);
     });
   }
 

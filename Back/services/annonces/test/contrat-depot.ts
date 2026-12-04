@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import type { AnnoncePubliee } from "@epouvante/commun";
 import type { Annonce, DepotAnnonces } from "../src/annonce.ts";
 
-const annonce = (modifications: Partial<Annonce>): Annonce => ({
+export const annonce = (modifications: Partial<Annonce>): Annonce => ({
   id: crypto.randomUUID(),
   auteurId: "id-alice",
   auteurPseudo: "alice",
@@ -15,12 +16,21 @@ const annonce = (modifications: Partial<Annonce>): Annonce => ({
   ...modifications,
 });
 
+export const evenement = (a: Annonce): AnnoncePubliee => ({
+  type: "annonce.publiee",
+  annonceId: a.id,
+  auteurId: a.auteurId,
+  titre: a.titre,
+  categorie: a.categorie,
+  publieeLe: a.publieeLe,
+});
+
 /** Comportement attendu de tout stockage : exécuté sur la doublure en mémoire et sur PostgreSQL. */
 export function verifierDepotAnnonces(creerDepotVide: () => Promise<DepotAnnonces>): void {
   it("restitue une annonce à l'identique, caractères spéciaux compris", async () => {
     const depot = await creerDepotVide();
     const a = annonce({ titre: "L'Orc'); DROP TABLE annonces;--", description: "Été 👻" });
-    await depot.ajouter(a);
+    await depot.ajouter(a, evenement(a));
     assert.deepEqual(await depot.listerPubliees(), [a]);
   });
 
@@ -28,8 +38,8 @@ export function verifierDepotAnnonces(creerDepotVide: () => Promise<DepotAnnonce
     const depot = await creerDepotVide();
     const ancienne = annonce({});
     const recente = annonce({ categorie: "film", publieeLe: "2026-01-02T10:00:00.000Z" });
-    await depot.ajouter(ancienne);
-    await depot.ajouter(recente);
+    await depot.ajouter(ancienne, evenement(ancienne));
+    await depot.ajouter(recente, evenement(recente));
     assert.deepEqual(await depot.listerPubliees(), [recente, ancienne]);
     assert.deepEqual(await depot.listerPubliees("figurine"), [ancienne]);
     assert.deepEqual(await depot.listerPubliees("bd"), []);
@@ -38,9 +48,38 @@ export function verifierDepotAnnonces(creerDepotVide: () => Promise<DepotAnnonce
   it("masque une annonce et signale celle qui n'existe pas", async () => {
     const depot = await creerDepotVide();
     const a = annonce({});
-    await depot.ajouter(a);
+    await depot.ajouter(a, evenement(a));
     assert.deepEqual(await depot.masquer(a.id), { ...a, statut: "masquee" });
     assert.deepEqual(await depot.listerPubliees(), []);
     assert.equal(await depot.masquer(crypto.randomUUID()), undefined);
+  });
+
+  it("transmet chaque événement une fois, dans l'ordre", async () => {
+    const depot = await creerDepotVide();
+    const [a, b] = [annonce({}), annonce({})];
+    await depot.ajouter(a, evenement(a));
+    await depot.ajouter(b, evenement(b));
+    const recus: AnnoncePubliee[] = [];
+    const envoyer = async (lot: AnnoncePubliee[]) => void recus.push(...lot);
+    // Deux relais en même temps, comme avec deux réplicas
+    const nombres = await Promise.all([depot.transmettreEvenements(envoyer), depot.transmettreEvenements(envoyer)]);
+    assert.equal(nombres[0] + nombres[1], 2);
+    assert.deepEqual(recus, [evenement(a), evenement(b)]);
+    assert.equal(await depot.transmettreEvenements(envoyer), 0);
+  });
+
+  it("garde les événements si l'envoi échoue", async () => {
+    const depot = await creerDepotVide();
+    const a = annonce({});
+    await depot.ajouter(a, evenement(a));
+    await assert.rejects(
+      depot.transmettreEvenements(async () => {
+        throw new Error("Kafka arrêté");
+      }),
+      /Kafka arrêté/,
+    );
+    const recus: AnnoncePubliee[] = [];
+    assert.equal(await depot.transmettreEvenements(async (lot) => void recus.push(...lot)), 1);
+    assert.deepEqual(recus, [evenement(a)]);
   });
 }

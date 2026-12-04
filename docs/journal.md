@@ -158,3 +158,39 @@ Choix, difficultés et limites, notés étape par étape.
 - Pas de double authentification, même pour les admins. À reprendre dans le plan de remédiation.
 - La page de connexion garde l'apparence par défaut de Keycloak.
 - Les annonces créées avant cette étape restent affichées, mais ne sont rattachées à aucun compte Keycloak.
+
+## Étape 5 : Kafka
+
+### Choix
+
+| Choix | Raison |
+|---|---|
+| Un message Kafka plutôt qu'un appel direct entre services | Publier une annonce ne dépend pas du service `notifications`, qui peut être arrêté ou lent. |
+| Annonce et événement enregistrés dans la même transaction (*transactional outbox*) | Sans cela, un arrêt entre l'enregistrement et l'envoi ferait perdre la notification. |
+| Livraison « au moins une fois », avec une contrainte d'unicité en base | Un message reçu deux fois ne crée pas de doublon. |
+| Sujet à 3 partitions | Jusqu'à 3 réplicas de `notifications` pourront se partager le travail. |
+| Services démarrés sans attendre Kafka | Une panne de Kafka ne bloque pas le site : les services réessaient jusqu'à son retour. |
+| Message invalide journalisé puis ignoré | Un seul message défectueux ne bloque pas les suivants. |
+| Client `@confluentinc/kafka-javascript` | Il est maintenu. Le client le plus connu, `kafkajs`, n'a pas eu de nouvelle version depuis 2023. |
+| Kafka sans ZooKeeper (mode KRaft) | Kafka 4 n'utilise plus ZooKeeper : un conteneur de moins. |
+
+### Tests
+
+- Back : 67 tests, 95,75 % de lignes couvertes, dont des tests sur un vrai Kafka jetable.
+- Front : 17 tests dans un navigateur. Les notifications ne sont plus insérées à la main : elles passent par Kafka.
+- Vérifié : la personne intéressée est notifiée, mais ni l'auteur ni une personne intéressée par une autre catégorie.
+- Vérifié : une annonce publiée pendant un arrêt de Kafka est bien notifiée à son retour.
+
+### Difficultés
+
+- Kafka indique lui-même à ses clients l'adresse à utiliser. Il en faut donc deux : `kafka:9092` entre conteneurs, et `127.0.0.1:9094` pour un service lancé hors de Docker.
+- L'installation du client Kafka utilise `tar`, qui a une vulnérabilité de gravité haute. La version corrigée est incompatible avec l'outil d'installation. `tar` ne sert pas à l'exécution : il est supprimé de l'image Docker.
+
+### Limites
+
+- `npm audit` signale toujours la vulnérabilité de `tar`, présente sur les postes de développement. À suivre dans le plan de remédiation.
+- Un seul nœud Kafka, sans réplication : si son disque est perdu, les messages non lus le sont aussi.
+- Échanges avec Kafka ni chiffrés ni authentifiés. À reprendre dans le plan de remédiation.
+- Il faut recharger la page Notifications pour voir les nouvelles. Il n'y a pas d'envoi d'e-mail.
+- Une notification reste affichée même si l'annonce est ensuite masquée.
+- Les annonces publiées avant cette étape ne donnent lieu à aucune notification.

@@ -25,23 +25,27 @@ export interface Annonce extends NouvelleAnnonce {
   publieeLe: string;
 }
 
+export type EnvoyerEvenements = (evenements: AnnoncePubliee[]) => Promise<void>;
+
 export interface DepotAnnonces {
-  ajouter(annonce: Annonce): Promise<void>;
+  /** Enregistre l'annonce et son événement ensemble : soit les deux, soit aucun. */
+  ajouter(annonce: Annonce, evenement: AnnoncePubliee): Promise<void>;
+  /**
+   * Envoie les événements en attente et les retire si l'envoi réussit. Renvoie leur nombre.
+   * Une panne juste après l'envoi peut provoquer un second envoi, jamais une perte.
+   */
+  transmettreEvenements(envoyer: EnvoyerEvenements): Promise<number>;
   /** Annonces visibles, de la plus récente à la plus ancienne. */
   listerPubliees(categorie?: Categorie): Promise<Annonce[]>;
   /** Renvoie l'annonce masquée, ou undefined si elle n'existe pas. */
   masquer(id: string): Promise<Annonce | undefined>;
 }
 
-export type PublierEvenement = (evenement: AnnoncePubliee) => Promise<void>;
-
 export class ServiceAnnonces {
   readonly #depot: DepotAnnonces;
-  readonly #publierEvenement: PublierEvenement;
 
-  constructor(depot: DepotAnnonces, publierEvenement: PublierEvenement) {
+  constructor(depot: DepotAnnonces) {
     this.#depot = depot;
-    this.#publierEvenement = publierEvenement;
   }
 
   async publier(auteur: Utilisateur, donnees: NouvelleAnnonce): Promise<Annonce> {
@@ -53,8 +57,7 @@ export class ServiceAnnonces {
       statut: "publiee",
       publieeLe: new Date().toISOString(),
     };
-    await this.#depot.ajouter(annonce);
-    await this.#publierEvenement({
+    await this.#depot.ajouter(annonce, {
       type: "annonce.publiee",
       annonceId: annonce.id,
       auteurId: auteur.id,

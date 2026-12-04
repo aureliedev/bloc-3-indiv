@@ -2,12 +2,12 @@
 
 Prototype de la plateforme de **La Petite Maison de l'Épouvante** : un espace de troc où un membre publie un article à échanger ou à donner, et où les personnes intéressées par sa catégorie reçoivent une notification.
 
-Le projet avance par étapes. Le back, ses bases PostgreSQL, le front et la connexion par Keycloak sont en place. La suite : Kafka, CI/CD, Minikube et observabilité.
+Le projet avance par étapes. Le back, ses bases PostgreSQL, le front, la connexion par Keycloak et les notifications par Kafka sont en place. La suite : CI/CD, Minikube et observabilité.
 
 | Dossier | Contenu | Technologies |
 |---|---|---|
 | [`Front/`](Front/) | Interface web | Next.js 16, React 19, TypeScript |
-| [`Back/`](Back/) | Microservices et base de données | Node 24, Express 5, TypeScript, PostgreSQL 17 |
+| [`Back/`](Back/) | Microservices, base de données et messages | Node 24, Express 5, TypeScript, PostgreSQL 17, Kafka 4 |
 | [`docs/`](docs/) | Journal des choix, difficultés et limites | Markdown |
 
 ## Prérequis
@@ -28,7 +28,7 @@ Remplacez ensuite toutes les valeurs `change-me` dans `Back/.env` **avant** le p
 
 ## Lancement
 
-Toute l'application (front, microservices, Keycloak et PostgreSQL), dans Docker :
+Toute l'application (front, microservices, Keycloak, Kafka et PostgreSQL), dans Docker :
 
 ```bash
 cd Back
@@ -48,6 +48,7 @@ Ouvrez ensuite http://localhost:3000. Créez un compte, ou connectez-vous avec u
 | Microservice `annonces` | http://localhost:3001 | `bloc-3-indiv-back-annonces` |
 | Microservice `notifications` | http://localhost:3002 | `bloc-3-indiv-back-notifications` |
 | Keycloak | http://localhost:8080 | `bloc-3-indiv-keycloak` |
+| Kafka | `127.0.0.1:9094` | `bloc-3-indiv-kafka` |
 | PostgreSQL | `localhost:5432` | `bloc-3-indiv-postgres` |
 
 Pour développer avec rechargement automatique, arrêtez d'abord le conteneur concerné, depuis `Back` :
@@ -103,6 +104,23 @@ curl http://localhost:3001/annonces
 
 **Configuration :** `Back/keycloak/epouvante-realm.json` n'est importé que si le realm n'existe pas encore. Une modification de ce fichier, ou de `FRONT_URL`, `KEYCLOAK_CLIENT_SECRET` et `DEMO_PASSWORD`, n'a donc pas d'effet sur un Keycloak déjà initialisé.
 
+## Notifications
+
+1. Un membre publie une annonce. Le service `annonces` enregistre, dans la même transaction, l'annonce et un événement à envoyer.
+2. Le service `annonces` envoie l'événement dans le sujet Kafka `annonces`, puis l'efface de sa base.
+3. Le service `notifications` le reçoit et crée une notification pour chaque personne intéressée par la catégorie, sauf l'auteur.
+
+Si Kafka ou `notifications` est arrêté, la publication fonctionne quand même : les notifications arrivent à son retour.
+
+**Essayer :** connectez-vous avec `bob` et choisissez « Films » dans ses centres d'intérêt. Dans une fenêtre de navigation privée, publiez un film avec `alice`. Rechargez ensuite la page Notifications de `bob`.
+
+**Voir les messages**, depuis `Back` (Ctrl+C pour quitter) :
+
+```bash
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server localhost:9092 --topic annonces --from-beginning
+```
+
 ## Commandes
 
 | Dossier | Commande | Rôle |
@@ -118,7 +136,7 @@ curl http://localhost:3001/annonces
 | `Back` | `npm run dev:annonces` | Lance `annonces` avec rechargement automatique |
 | `Back` | `npm run dev:notifications` | Lance `notifications` avec rechargement automatique |
 | `Back` | `npm test` | Lance les tests rapides, sans Docker |
-| `Back` | `npm run test:integration` | Lance les tests sur un PostgreSQL jetable (Docker requis) |
+| `Back` | `npm run test:integration` | Lance les tests sur un PostgreSQL et un Kafka jetables (Docker requis) |
 | `Back` | `npm run test:coverage` | Lance tous les tests et échoue sous 80 % de couverture (Docker requis) |
 | `Back` | `npm run typecheck` | Vérifie les types |
 | `Back` | `npm run db:up` / `db:down` | Démarre / arrête PostgreSQL seul |
@@ -131,7 +149,7 @@ Un seul serveur PostgreSQL héberge une base par service. Chaque base a son prop
 
 | Base | Contenu |
 |---|---|
-| `annonces` | Table `annonces` |
+| `annonces` | Tables `annonces` et `evenements` (événements en attente d'envoi à Kafka) |
 | `notifications` | Tables `interets` et `notifications` |
 | `keycloak` | Comptes, rôles et réglages de Keycloak |
 | `sonarqube` | Vide, prête pour SonarQube |

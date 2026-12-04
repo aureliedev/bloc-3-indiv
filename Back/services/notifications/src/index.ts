@@ -1,5 +1,6 @@
 import {
   authentificationKeycloak,
+  consommerAnnonces,
   creerApplication,
   creerLogger,
   demarrer,
@@ -12,8 +13,16 @@ import { creerRoutes } from "./routes.ts";
 const logger = creerLogger("notifications");
 const pool = await ouvrirBase("notifications", new URL("../migrations/", import.meta.url), logger);
 
-// traiterAnnoncePubliee sera appelé par le consommateur Kafka à l'étape 5.
 const service = new ServiceNotifications(new DepotNotificationsPostgres(pool));
+
+const consommateur = consommerAnnonces({
+  service: "notifications",
+  logger,
+  async traiter(evenement) {
+    const creees = await service.traiterAnnoncePubliee(evenement);
+    logger.info({ annonceId: evenement.annonceId, creees }, "annonce traitée");
+  },
+});
 
 const app = creerApplication({
   service: "notifications",
@@ -22,4 +31,7 @@ const app = creerApplication({
   routes: creerRoutes(service),
   estPret: () => pool.query("SELECT 1"),
 });
-demarrer(app, Number(process.env.PORT ?? 3002), logger, pool);
+demarrer(app, Number(process.env.PORT ?? 3002), logger, async () => {
+  await consommateur.fermer();
+  await pool.end();
+});

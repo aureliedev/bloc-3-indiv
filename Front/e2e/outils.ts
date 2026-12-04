@@ -1,9 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, type Page } from "@playwright/test";
 
-// Identifiants fixés dans Back/keycloak/epouvante-realm.json
-export const ID_BOB = "b0b00000-0000-4000-8000-000000000002";
-
 /** Remplit la page de connexion de Keycloak. */
 export async function saisirIdentifiants(page: Page, nom: string, motDePasse: string) {
   await page.locator("#username").fill(nom);
@@ -34,12 +31,25 @@ function compose(...args: string[]) {
   execFileSync("docker", ["compose", "-p", "bloc-3-indiv-e2e", "-f", "../Back/docker-compose.yml", ...args]);
 }
 
-/** Crée une notification directement en base, en attendant que Kafka le fasse (étape 5). */
-export function simulerNotification(utilisateurId: string, titre: string) {
-  const sql = `INSERT INTO notifications VALUES (gen_random_uuid(), '${utilisateurId}', gen_random_uuid(), '${titre}', 'film', now())`;
-  compose("exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "notifications", "-c", sql);
+export async function choisirInterets(page: Page, ...categories: string[]) {
+  await page.goto("/interets");
+  for (const nom of ["Figurines", "Jeux", "Films", "Bandes dessinées", "Fanzines", "Goodies"]) {
+    await page.getByLabel(nom).setChecked(categories.includes(nom));
+  }
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("status")).toHaveText("Centres d'intérêt enregistrés.");
 }
 
+/** Recharge la page jusqu'à l'arrivée de la notification, qui passe par Kafka. */
+export async function attendreNotification(page: Page, titre: string) {
+  await expect(async () => {
+    await page.goto("/notifications");
+    await expect(page.getByText(`Nouvelle annonce : ${titre}`)).toHaveCount(1, { timeout: 1000 });
+  }).toPass({ timeout: 25_000 });
+}
+
+export const arreterKafka = () => compose("stop", "kafka");
+export const relancerKafka = () => compose("start", "--wait", "kafka");
 export const arreterAnnonces = () => compose("stop", "annonces");
 export const relancerAnnonces = () => compose("start", "--wait", "annonces");
 
