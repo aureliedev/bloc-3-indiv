@@ -1,52 +1,94 @@
 import type { RequestHandler, Response } from "express";
+import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
+import type { Logger } from "pino";
+import { z } from "zod";
 import { ErreurHttp } from "./erreurs.ts";
 
-export type Role = "membre" | "moderateur";
+/** Dans Keycloak, le rôle admin inclut le rôle membre : son jeton contient les deux. */
+export type Role = "membre" | "admin";
 
 export interface Utilisateur {
   id: string;
-  role: Role;
+  pseudo: string;
+  roles: readonly string[];
+}
+
+// Les jetons doivent être destinés à l'API : un jeton d'identité (ID token) est donc refusé.
+const AUDIENCE = "api-troc";
+
+const schemaJeton = z.object({
+  sub: z.string().min(1),
+  preferred_username: z.string().min(1),
+  realm_access: z.object({ roles: z.array(z.string()) }).default({ roles: [] }),
+});
+
+/** Configure la vérification des jetons à partir de l'environnement du service. */
+export function authentificationKeycloak(logger: Logger): RequestHandler {
+  const url = process.env.KEYCLOAK_URL;
+  if (!url) throw new Error("KEYCLOAK_URL est obligatoire");
+  // Dans Docker, le service joint Keycloak par une autre adresse que le navigateur.
+  const interne = process.env.KEYCLOAK_INTERNE_URL ?? url;
+  const cles = createRemoteJWKSet(new URL(`${interne}/realms/epouvante/protocol/openid-connect/certs`));
+  return verifierJeton(`${url}/realms/epouvante`, cles, logger);
 }
 
 /**
- * Authentification SIMULÉE : fait confiance aux en-têtes x-user-id et x-user-role.
- * À remplacer par la vérification des JWT Keycloak (étape 4). D'ici là, les services
- * ne doivent être accessibles qu'en local.
+ * Identifie l'utilisateur à partir du jeton JWT de l'en-tête Authorization.
+ * Sans jeton, la requête reste anonyme ; avec un jeton invalide, elle est refusée.
  */
-export const authentificationSimulee: RequestHandler = (req, res, next) => {
-  const id = req.get("x-user-id");
-  if (id !== undefined) {
-    const role = req.get("x-user-role") ?? "membre";
-    if (!/^[\w-]{1,64}$/.test(id) || (role !== "membre" && role !== "moderateur")) {
-      throw new ErreurHttp(401, "Identité invalide");
+export function verifierJeton(emetteur: string, cles: JWTVerifyGetKey, logger: Logger): RequestHandler {
+  return async (req, res, next) => {
+    const entete = req.get("authorization");
+    if (entete === undefined) {
+      next();
+      return;
     }
-    res.locals.utilisateur = { id, role } satisfies Utilisateur;
-  }
-  next();
-};
+    const jeton = /^Bearer (\S+)$/i.exec(entete)?.[1];
+    if (!jeton) throw refus(res, "Jeton invalide");
 
-/** Refuse de démarrer si l'authentification simulée n'est pas demandée explicitement. */
-export function choisirAuthentification(mode: string | undefined): RequestHandler {
-  if (mode !== "simulee") {
-    throw new Error("AUTH_MODE doit valoir « simulee » (seul mode disponible avant Keycloak)");
-  }
-  return authentificationSimulee;
+    try {
+      const { payload } = await jwtVerify(jeton, cles, {
+        issuer: emetteur,
+        audience: AUDIENCE,
+        algorithms: ["RS256"],
+        requiredClaims: ["exp"],
+      });
+      const { sub, preferred_username, realm_access } = schemaJeton.parse(payload);
+      res.locals.utilisateur = { id: sub, pseudo: preferred_username, roles: realm_access.roles } satisfies Utilisateur;
+    } catch (err) {
+      if (clesInaccessibles(err)) {
+        logger.error({ err }, "clés de Keycloak inaccessibles");
+        throw new ErreurHttp(503, "Authentification indisponible");
+      }
+      logger.warn({ motif: (err as Error).name, requeteId: res.locals.requeteId }, "jeton refusé");
+      throw refus(res, "Jeton invalide");
+    }
+    next();
+  };
 }
 
-export const exigerConnexion: RequestHandler = (_req, res, next) => {
-  if (!res.locals.utilisateur) throw new ErreurHttp(401, "Connexion requise");
-  next();
-};
+/** Distingue une panne de Keycloak d'un jeton réellement invalide. */
+function clesInaccessibles(err: unknown): boolean {
+  if (err instanceof z.ZodError) return false;
+  if (!(err instanceof errors.JOSEError)) return true;
+  return err instanceof errors.JWKSTimeout || err instanceof errors.JWKSInvalid || err.code === "ERR_JOSE_GENERIC";
+}
 
+function refus(res: Response, message: string): ErreurHttp {
+  res.set("www-authenticate", "Bearer");
+  return new ErreurHttp(401, message);
+}
+
+/** Répond 401 sans connexion, et 403 si la personne connectée n'a pas le rôle. */
 export function exigerRole(role: Role): RequestHandler {
   return (_req, res, next) => {
-    if (utilisateurCourant(res).role !== role) throw new ErreurHttp(403, "Accès refusé");
+    if (!utilisateurCourant(res).roles.includes(role)) throw new ErreurHttp(403, "Accès refusé");
     next();
   };
 }
 
 export function utilisateurCourant(res: Response): Utilisateur {
   const utilisateur = res.locals.utilisateur as Utilisateur | undefined;
-  if (!utilisateur) throw new ErreurHttp(401, "Connexion requise");
+  if (!utilisateur) throw refus(res, "Connexion requise");
   return utilisateur;
 }

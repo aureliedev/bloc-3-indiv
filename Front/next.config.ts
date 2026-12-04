@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const dev = process.env.NODE_ENV === "development";
 
+// En développement, le front partage les réglages du back. Dans Docker, ils viennent de Compose.
+if (dev) process.loadEnvFile("../Back/.env");
+
 // 'unsafe-inline' reste nécessaire aux scripts de Next.js dans les pages prérendues.
 const csp = [
   "default-src 'self'",

@@ -4,7 +4,8 @@ import type { Annonce, DepotAnnonces } from "../src/annonce.ts";
 
 const annonce = (modifications: Partial<Annonce>): Annonce => ({
   id: crypto.randomUUID(),
-  auteurId: "alice",
+  auteurId: "id-alice",
+  auteurPseudo: "alice",
   titre: "Figurine Nosferatu",
   description: "",
   categorie: "figurine",

@@ -5,11 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./test": "./test/postgres.ts"
+    "./test/jetons": "./test/jetons.ts",
+    "./test/postgres": "./test/postgres.ts"
   },
   "dependencies": {
     "express": "^5.3.0",
     "helmet": "^8.3.0",
+    "jose": "^6.2.19",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "prom-client": "^15.1.3",

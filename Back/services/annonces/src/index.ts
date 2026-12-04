@@ -1,5 +1,5 @@
 import {
-  choisirAuthentification,
+  authentificationKeycloak,
   creerApplication,
   creerLogger,
   demarrer,
@@ -20,7 +20,7 @@ const service = new ServiceAnnonces(new DepotAnnoncesPostgres(pool), async (even
 const app = creerApplication({
   service: "annonces",
   logger,
-  authentification: choisirAuthentification(process.env.AUTH_MODE),
+  authentification: authentificationKeycloak(logger),
   routes: creerRoutes(service),
   estPret: () => pool.query("SELECT 1"),
 });

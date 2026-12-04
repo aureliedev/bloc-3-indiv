@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { authentificationSimulee, creerApplication, schemaAnnoncePubliee } from "@epouvante/commun";
+import { creerApplication, schemaAnnoncePubliee } from "@epouvante/commun";
+import { authentificationTest, connecter } from "@epouvante/commun/test/jetons";
 import { pino } from "pino";
 import { ServiceAnnonces, type Annonce } from "../src/annonce.ts";
 import { DepotAnnoncesMemoire } from "./depot-memoire.ts";
 import { creerRoutes } from "../src/routes.ts";
 
 const valide = { titre: "Figurine Nosferatu", categorie: "figurine", type: "echange" };
-const membre = { "x-user-id": "alice" };
-const moderateur = { "x-user-id": "momo", "x-user-role": "moderateur" };
+const membre = await connecter("alice", "membre");
+const admin = await connecter("momo", "membre", "admin");
+const sansRole = await connecter("zoe");
 
 describe("API annonces", () => {
   let url: string;
@@ -25,7 +27,7 @@ describe("API annonces", () => {
     const app = creerApplication({
       service: "annonces",
       logger: pino({ level: "silent" }),
-      authentification: authentificationSimulee,
+      authentification: authentificationTest,
       routes: creerRoutes(service),
     });
     const serveur = app.listen(0);
@@ -49,7 +51,8 @@ describe("API annonces", () => {
     const res = await publier(valide);
     assert.equal(res.status, 201);
     const annonce = (await res.json()) as Annonce;
-    assert.equal(annonce.auteurId, "alice");
+    assert.equal(annonce.auteurId, "id-alice");
+    assert.equal(annonce.auteurPseudo, "alice");
     assert.equal(annonce.statut, "publiee");
 
     assert.equal(evenements.length, 1);
@@ -57,13 +60,15 @@ describe("API annonces", () => {
   });
 
   it("ignore un auteur ou un statut imposé par le client", async () => {
-    const annonce = (await (await publier({ ...valide, auteurId: "bob", statut: "masquee" })).json()) as Annonce;
-    assert.equal(annonce.auteurId, "alice");
+    const annonce = (await (await publier({ ...valide, auteurId: "id-bob", auteurPseudo: "bob", statut: "masquee" })).json()) as Annonce;
+    assert.equal(annonce.auteurId, "id-alice");
+    assert.equal(annonce.auteurPseudo, "alice");
     assert.equal(annonce.statut, "publiee");
   });
 
-  it("refuse la publication sans connexion", async () => {
+  it("refuse la publication sans connexion (401) et sans le rôle membre (403)", async () => {
     assert.equal((await publier(valide, {})).status, 401);
+    assert.equal((await publier(valide, sansRole)).status, 403);
     assert.equal(evenements.length, 0);
   });
 
@@ -86,9 +91,9 @@ describe("API annonces", () => {
     assert.equal((await fetch(`${url}/annonces?categorie=voiture`)).status, 400);
   });
 
-  it("laisse un modérateur masquer une annonce, qui disparaît de la liste", async () => {
+  it("laisse un admin masquer une annonce, qui disparaît de la liste", async () => {
     const { id } = (await (await publier(valide)).json()) as Annonce;
-    assert.equal((await masquer(id, moderateur)).status, 200);
+    assert.equal((await masquer(id, admin)).status, 200);
     assert.deepEqual(await lister(), []);
   });
 
@@ -100,7 +105,7 @@ describe("API annonces", () => {
   });
 
   it("répond 404 pour une annonce inexistante et 400 pour un identifiant invalide", async () => {
-    assert.equal((await masquer(crypto.randomUUID(), moderateur)).status, 404);
-    assert.equal((await masquer("abc", moderateur)).status, 400);
+    assert.equal((await masquer(crypto.randomUUID(), admin)).status, 404);
+    assert.equal((await masquer("abc", admin)).status, 400);
   });
 });

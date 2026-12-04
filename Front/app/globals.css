@@ -267,7 +267,9 @@ textarea {
 .champs .erreur {
   margin-top: 0.5rem;
 }
-button {
+button,
+.bouton {
+  display: inline-block;
   min-height: 2.75rem;
   padding: 0.55rem 1.2rem;
   border: 2px solid var(--encre);
@@ -275,32 +277,38 @@ button {
   color: var(--papier);
   font: inherit;
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
 }
-button:hover {
+button:hover,
+.bouton:hover {
   background: var(--jaune);
   color: var(--encre);
 }
 button[aria-disabled="true"] {
   cursor: progress;
 }
+.discret {
+  background: transparent;
+  color: var(--encre);
+}
 button.discret {
   min-height: 2.5rem;
   padding: 0.3rem 0.8rem;
-  background: transparent;
-  color: var(--encre);
   border-width: 1px;
 }
-button.discret:hover {
+.discret:hover {
   background: var(--encre);
   color: var(--papier);
 }
 form [role="status"]:empty {
   margin-top: -1.5rem;
 }
-.comptes {
-  display: grid;
+.actions {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
+  margin-top: 1.5rem;
 }
 .message {
   padding: 0.75rem 1rem;

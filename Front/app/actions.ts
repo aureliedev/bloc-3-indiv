@@ -1,10 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { estCategorie, lireSaisie, validerAnnonce, type Erreurs, type Saisie } from "@/lib/annonce";
 import { choisirInterets, masquerAnnonce, publierAnnonce } from "@/lib/api";
-import { exigerUtilisateur, fermerSession, ouvrirSession } from "@/lib/session";
+import { exigerUtilisateur, fermerSession } from "@/lib/session";
 
 export interface Retour {
   succes: boolean;
@@ -24,10 +24,6 @@ const indisponible: Retour = {
   message: "Le service ne répond pas. Rien n'a été enregistré : réessayez dans un instant.",
 };
 
-export async function seConnecter(formulaire: FormData): Promise<void> {
-  if (await ouvrirSession(formulaire.get("compte"))) redirect("/");
-}
-
 export async function seDeconnecter(): Promise<void> {
   await fermerSession();
   redirect("/");
@@ -43,6 +39,7 @@ export async function publier(_etat: EtatAnnonce, formulaire: FormData): Promise
   try {
     await publierAnnonce(utilisateur, resultat.annonce);
   } catch (err) {
+    unstable_rethrow(err); // laisse passer les redirections
     console.error(err);
     return { cle, saisie, retour: indisponible };
   }
@@ -57,6 +54,7 @@ export async function masquer(_retour: Retour | null, formulaire: FormData): Pro
     refresh();
     return { succes: true, message: `Annonce « ${titre} » masquée.` };
   } catch (err) {
+    unstable_rethrow(err); // laisse passer les redirections
     console.error(err);
     return { succes: false, message: "L'annonce n'a pas pu être masquée." };
   }
@@ -67,6 +65,7 @@ export async function enregistrerInterets(_retour: Retour | null, formulaire: Fo
   try {
     await choisirInterets(utilisateur, formulaire.getAll("categories").filter(estCategorie));
   } catch (err) {
+    unstable_rethrow(err); // laisse passer les redirections
     console.error(err);
     return indisponible;
   }

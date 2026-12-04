@@ -7,10 +7,10 @@ import { Message } from "./message";
 
 interface Props {
   annonces: (Annonce & { date: string })[];
-  peutModerer: boolean;
+  peutMasquer: boolean;
 }
 
-export function ListeAnnonces({ annonces, peutModerer }: Props) {
+export function ListeAnnonces({ annonces, peutMasquer }: Props) {
   const [retour, action] = useActionState(masquer, null);
   const zone = useRef<HTMLDivElement>(null);
 
@@ -37,9 +37,9 @@ export function ListeAnnonces({ annonces, peutModerer }: Props) {
                 <h2>{a.titre}</h2>
                 {a.description && <p className="description">{a.description}</p>}
                 <p className="aide">
-                  Proposé par {a.auteurId}, le <time dateTime={a.publieeLe}>{a.date}</time>
+                  Proposé par {a.auteurPseudo}, le <time dateTime={a.publieeLe}>{a.date}</time>
                 </p>
-                {peutModerer && (
+                {peutMasquer && (
                   <form
                     action={action}
                     onSubmit={(e) => {

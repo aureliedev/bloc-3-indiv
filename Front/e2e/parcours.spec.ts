@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { arreterAnnonces, publier, relancerAnnonces, seConnecter, simulerNotification } from "./outils";
+import { ID_BOB, arreterAnnonces, publier, relancerAnnonces, seConnecter, simulerNotification } from "./outils";
 
 test("un visiteur consulte les annonces, mais doit se connecter pour le reste", async ({ page }) => {
   await page.goto("/");
@@ -11,11 +11,12 @@ test("un visiteur consulte les annonces, mais doit se connecter pour le reste", 
 });
 
 test("un membre publie une annonce, visible et filtrable par tous", async ({ page }) => {
-  await seConnecter(page, "Alice");
+  await seConnecter(page, "alice");
   await publier(page, "Suspiria en Blu-ray", "Films", "Don");
 
   await page.getByRole("link", { name: "Annonces", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Suspiria en Blu-ray" })).toBeVisible();
+  await expect(page.getByText("Proposé par alice")).toBeVisible();
 
   await page.getByRole("link", { name: "Jeux" }).click();
   await expect(page.getByText("Aucune annonce pour le moment.")).toBeVisible();
@@ -28,7 +29,7 @@ test("un membre publie une annonce, visible et filtrable par tous", async ({ pag
 });
 
 test("une saisie incomplète est expliquée, sans perdre ce qui a été rempli", async ({ page }) => {
-  await seConnecter(page, "Alice");
+  await seConnecter(page, "alice");
   await page.goto("/annonces/nouvelle");
   await page.getByLabel("Titre").fill("ab");
   await page.getByLabel("Description").fill("Très bon état");
@@ -45,7 +46,7 @@ test("une saisie incomplète est expliquée, sans perdre ce qui a été rempli",
 });
 
 test("un membre choisit ses centres d'intérêt et les retrouve", async ({ page }) => {
-  await seConnecter(page, "Bob");
+  await seConnecter(page, "bob");
   await page.goto("/interets");
   await page.getByLabel("Films").check();
   await page.getByLabel("Jeux").check();
@@ -60,24 +61,24 @@ test("un membre choisit ses centres d'intérêt et les retrouve", async ({ page 
 });
 
 test("un membre ne voit que ses propres notifications", async ({ page }) => {
-  simulerNotification("bob", "Profondo rosso");
-  await seConnecter(page, "Bob");
+  simulerNotification(ID_BOB, "Profondo rosso");
+  await seConnecter(page, "bob");
   await page.goto("/notifications");
   await expect(page.getByText("Nouvelle annonce : Profondo rosso")).toBeVisible();
 
-  await seConnecter(page, "Alice");
+  await seConnecter(page, "alice");
   await page.goto("/notifications");
   await expect(page.getByText("Aucune notification.")).toBeVisible();
 });
 
-test("seule la modération peut masquer une annonce", async ({ page }) => {
-  await seConnecter(page, "Alice");
+test("seul un admin peut masquer une annonce", async ({ page }) => {
+  await seConnecter(page, "alice");
   await publier(page, "Annonce à masquer", "Goodies", "Échange");
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Annonce à masquer" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Masquer/ })).toHaveCount(0);
 
-  await seConnecter(page, "Momo");
+  await seConnecter(page, "momo");
   await page.goto("/");
   const bouton = page.getByRole("button", { name: "Masquer l'annonce « Annonce à masquer »" });
   page.once("dialog", (d) => d.dismiss());
@@ -91,7 +92,7 @@ test("seule la modération peut masquer une annonce", async ({ page }) => {
 });
 
 test("une panne du service annonces est expliquée, sans perdre la saisie ni bloquer le reste", async ({ page }) => {
-  await seConnecter(page, "Alice");
+  await seConnecter(page, "alice");
   await page.goto("/annonces/nouvelle");
   await page.getByLabel("Titre").fill("Écrite pendant la panne");
   await page.getByLabel("Catégorie").selectOption("Jeux");

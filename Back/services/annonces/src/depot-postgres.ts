@@ -4,7 +4,7 @@ import type { Annonce, DepotAnnonces } from "./annonce.ts";
 
 type Ligne = Omit<Annonce, "publieeLe"> & { publieeLe: Date };
 
-const colonnes = `id, auteur_id AS "auteurId", titre, description, categorie, type, statut, publiee_le AS "publieeLe"`;
+const colonnes = `id, auteur_id AS "auteurId", auteur_pseudo AS "auteurPseudo", titre, description, categorie, type, statut, publiee_le AS "publieeLe"`;
 
 const versAnnonce = (ligne: Ligne): Annonce => ({ ...ligne, publieeLe: ligne.publieeLe.toISOString() });
 
@@ -17,9 +17,9 @@ export class DepotAnnoncesPostgres implements DepotAnnonces {
 
   async ajouter(a: Annonce): Promise<void> {
     await this.#pool.query(
-      `INSERT INTO annonces (id, auteur_id, titre, description, categorie, type, statut, publiee_le)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [a.id, a.auteurId, a.titre, a.description, a.categorie, a.type, a.statut, a.publieeLe],
+      `INSERT INTO annonces (id, auteur_id, auteur_pseudo, titre, description, categorie, type, statut, publiee_le)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [a.id, a.auteurId, a.auteurPseudo, a.titre, a.description, a.categorie, a.type, a.statut, a.publieeLe],
     );
   }
 

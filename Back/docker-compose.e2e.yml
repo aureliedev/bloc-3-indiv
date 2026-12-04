@@ -1,11 +1,14 @@
 # Pile jetable pour les tests de bout en bout (voir Front/e2e/lancer.sh).
-# Seul le front est accessible, sur un port différent de celui de développement.
+# Seuls le front et Keycloak sont accessibles, sur des ports différents de celui de développement.
 name: bloc-3-indiv-e2e
 
 services:
   front:
     ports: !override
       - "127.0.0.1:3100:3000"
+  keycloak:
+    ports: !override
+      - "127.0.0.1:8180:8080"
   annonces:
     ports: !reset []
   notifications:

@@ -4,7 +4,8 @@ import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import { Router } from "express";
 import { pino } from "pino";
-import { authentificationSimulee, choisirAuthentification, creerApplication } from "../src/index.ts";
+import { creerApplication } from "../src/index.ts";
+import { authentificationTest } from "./jetons.ts";
 
 describe("socle commun", () => {
   let url: string;
@@ -24,7 +25,7 @@ describe("socle commun", () => {
     const app = creerApplication({
       service: "test",
       logger,
-      authentification: authentificationSimulee,
+      authentification: authentificationTest,
       routes,
       estPret: async () => {
         if (!basePrete) throw new Error("base coupée");
@@ -71,25 +72,10 @@ describe("socle commun", () => {
     assert.equal((await fetch(`${url}/inconnue`)).status, 404);
   });
 
-  it("refuse une identité simulée invalide", async () => {
-    const identites: Record<string, string>[] = [
-      { "x-user-id": "a b" },
-      { "x-user-id": "alice", "x-user-role": "admin" },
-    ];
-    for (const headers of identites) {
-      assert.equal((await fetch(`${url}/panne`, { headers })).status, 401);
-    }
-  });
-
   it("mesure les requêtes par modèle de route, sans l'identifiant", async () => {
     assert.equal((await poster("{}")).status, 200);
     const metriques = await (await fetch(`${url}/metrics`)).text();
     assert.match(metriques, /http_request_duration_seconds_count\{[^}]*route="\/echo\/:id"[^}]*\}/);
     assert.doesNotMatch(metriques, /echo\/42/);
-  });
-
-  it("refuse de démarrer sans mode d'authentification explicite", () => {
-    assert.throws(() => choisirAuthentification(undefined), /AUTH_MODE/);
-    assert.equal(choisirAuthentification("simulee"), authentificationSimulee);
   });
 });

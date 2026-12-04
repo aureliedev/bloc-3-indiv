@@ -19,7 +19,7 @@ test("les pages n'ont pas de défaut détecté par axe", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Page introuvable" })).toBeVisible();
   await verifier(page);
 
-  await seConnecter(page, "Momo");
+  await seConnecter(page, "momo");
   await publier(page, "Figurine Nosferatu", "Figurines", "Échange");
   await verifier(page);
   for (const [chemin, repere] of [
@@ -44,12 +44,12 @@ test("le lien d'évitement mène au contenu dès la première tabulation", async
   await expect(page.getByRole("link", { name: "Aller au contenu" })).toBeFocused();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Continuer avec Alice" })).toBeFocused();
+  await expect(page.getByRole("main").getByRole("link", { name: "Se connecter" })).toBeFocused();
 });
 
 test("les pages restent lisibles sur 320 pixels de large, sans défilement horizontal", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await seConnecter(page, "Momo");
+  await seConnecter(page, "momo");
   for (const chemin of ["/", "/annonces/nouvelle", "/interets", "/notifications"]) {
     await page.goto(chemin);
     await expect(page.getByText(/^Chargement/)).toHaveCount(0);

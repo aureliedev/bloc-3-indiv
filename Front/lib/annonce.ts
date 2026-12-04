@@ -20,7 +20,7 @@ export interface NouvelleAnnonce {
 
 export interface Annonce extends NouvelleAnnonce {
   id: string;
-  auteurId: string;
+  auteurPseudo: string;
   publieeLe: string;
 }
 

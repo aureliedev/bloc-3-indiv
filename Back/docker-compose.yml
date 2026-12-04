@@ -12,8 +12,14 @@ services:
         condition: service_healthy
       notifications:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
     environment:
-      AUTH_MODE: simulee
+      FRONT_URL: ${FRONT_URL:?}
+      KEYCLOAK_URL: ${KEYCLOAK_URL:?}
+      KEYCLOAK_INTERNE_URL: http://keycloak:8080
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?}
+      SESSION_SECRET: ${SESSION_SECRET:?}
       ANNONCES_URL: http://annonces:3001
       NOTIFICATIONS_URL: http://notifications:3002
     ports:
@@ -39,8 +45,8 @@ services:
       PORT: 3001
       PGHOST: postgres
       ANNONCES_DB_PASSWORD: ${ANNONCES_DB_PASSWORD:?}
-      # Identité simulée par en-têtes jusqu'à Keycloak : ports ouverts en local uniquement
-      AUTH_MODE: simulee
+      KEYCLOAK_URL: ${KEYCLOAK_URL:?}
+      KEYCLOAK_INTERNE_URL: http://keycloak:8080
     ports:
       - "127.0.0.1:3001:3001"
     healthcheck:
@@ -64,8 +70,8 @@ services:
       PORT: 3002
       PGHOST: postgres
       NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?}
-      # Identité simulée par en-têtes jusqu'à Keycloak : ports ouverts en local uniquement
-      AUTH_MODE: simulee
+      KEYCLOAK_URL: ${KEYCLOAK_URL:?}
+      KEYCLOAK_INTERNE_URL: http://keycloak:8080
     ports:
       - "127.0.0.1:3002:3002"
     healthcheck:
@@ -73,6 +79,45 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  keycloak:
+    container_name: ${COMPOSE_PROJECT_NAME}-keycloak
+    image: quay.io/keycloak/keycloak:26.8.2
+    # Mode développement (HTTP). Le mode production viendra avec HTTPS, sur Minikube.
+    # Le realm n'est importé que s'il n'existe pas encore.
+    command: ["start-dev", "--import-realm"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: postgres
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      # Adresse inscrite dans les jetons, quel que soit le chemin utilisé pour joindre Keycloak
+      KC_HOSTNAME: ${KEYCLOAK_URL:?}
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      # Variables remplacées dans le realm importé
+      FRONT_URL: ${FRONT_URL:?}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      # L'image ne contient ni curl ni wget
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /health/ready HTTP/1.0\r\n\r\n" >&3 && read -r ligne <&3 && [[ $$ligne == *" 200 "* ]]'
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME}-postgres

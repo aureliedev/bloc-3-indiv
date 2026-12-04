@@ -113,3 +113,48 @@ Choix, difficultés et limites, notés étape par étape.
 - L'auteur d'une annonce est affiché par son identifiant. Avec Keycloak, ce sera un identifiant technique : il faudra enregistrer un pseudonyme.
 - La politique de sécurité du contenu (CSP) autorise les scripts intégrés à la page, dont Next.js a besoin pour les pages prérendues. À reprendre dans le plan de remédiation.
 - Une annonce masquée ne peut pas être rétablie depuis l'interface.
+
+## Étape 4 : Keycloak
+
+### Choix
+
+| Choix | Raison |
+|---|---|
+| Deux rôles, `membre` et `admin` | Ils couvrent toutes les actions du prototype. `admin` inclut `membre`. |
+| Connexion par code d'autorisation avec PKCE | Le mot de passe n'est saisi que sur Keycloak : le site ne le voit jamais. |
+| Jetons dans un cookie chiffré et `HttpOnly` | Le JavaScript de la page ne peut pas les lire, même en cas de faille XSS. Aucun stockage de session à partager entre réplicas. |
+| Jetons de 5 minutes, renouvelés par le serveur Next.js | Un jeton volé sert peu de temps, et la personne reste connectée. |
+| Chaque microservice vérifie lui-même le jeton | Signature, émetteur, destinataire, expiration et rôle. Masquer un bouton dans le front ne protège rien. |
+| Vérification locale avec les clés publiques de Keycloak | Pas d'appel à Keycloak à chaque requête : il n'est pas un goulot d'étranglement. |
+| Comptes sans nom ni prénom | Seuls un pseudonyme et une adresse e-mail sont demandés (minimisation des données, RGPD). |
+| Pseudonyme copié dans l'annonce | Keycloak fournit un identifiant technique illisible. |
+
+### Réglages de sécurité
+
+- Mots de passe de 12 caractères au minimum, différents du pseudonyme et de l'e-mail ; blocage temporaire après 10 échecs.
+- Une seule adresse de retour autorisée ; obtention directe d'un jeton par mot de passe désactivée.
+- Secrets dans `Back/.env`, ignoré par Git. Le fichier du realm ne contient que des variables.
+- La déconnexion ferme aussi la session Keycloak.
+
+### Tests
+
+- Back : 58 tests, 95,6 % de lignes couvertes. Les jetons expirés, falsifiés, sans signature, d'un autre émetteur ou destinés à une autre application sont refusés.
+- Front : 16 tests dans un navigateur avec un vrai Keycloak, dont 6 sur la connexion (création de compte, déconnexion, cookie modifié, session prolongée…).
+- Vérifié avec de vrais jetons : 401 sans jeton valide, 403 pour un membre qui tente de masquer une annonce.
+
+### Difficultés
+
+- Dans Docker, le navigateur et les services joignent Keycloak par deux adresses différentes, alors que le jeton n'en contient qu'une. L'adresse publique est fixée (`KC_HOSTNAME`) et sert d'émetteur ; l'adresse interne sert aux appels entre conteneurs.
+- Une page Next.js ne peut pas modifier les cookies pendant son affichage : le renouvellement des jetons se fait avant, dans `proxy.ts`.
+- Next.js exécutait les routes de connexion à la construction de l'image, sans les secrets. Elles attendent désormais une vraie requête.
+- Le port 8080 était occupé par un conteneur d'un autre projet, qui a été arrêté.
+
+### Limites
+
+- Keycloak tourne en mode développement et en HTTP. Le mode production et HTTPS viendront avec Minikube (étape 7).
+- Les adresses e-mail ne sont pas vérifiées et le mot de passe oublié n'est pas géré, faute de serveur d'envoi d'e-mails.
+- Un rôle retiré reste actif jusqu'à la fin du jeton, soit 5 minutes au plus.
+- Si Keycloak est arrêté, on ne peut plus se connecter. Les annonces restent consultables et les sessions ouvertes fonctionnent jusqu'à la fin du jeton.
+- Pas de double authentification, même pour les admins. À reprendre dans le plan de remédiation.
+- La page de connexion garde l'apparence par défaut de Keycloak.
+- Les annonces créées avant cette étape restent affichées, mais ne sont rattachées à aucun compte Keycloak.

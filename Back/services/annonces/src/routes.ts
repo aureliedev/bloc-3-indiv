@@ -1,4 +1,4 @@
-import { exigerConnexion, exigerRole, schemaCategorie, utilisateurCourant } from "@epouvante/commun";
+import { exigerRole, schemaCategorie, utilisateurCourant } from "@epouvante/commun";
 import { Router } from "express";
 import { z } from "zod";
 import { schemaNouvelleAnnonce, type ServiceAnnonces } from "./annonce.ts";
@@ -14,12 +14,12 @@ export function creerRoutes(service: ServiceAnnonces): Router {
     res.json(await service.lister(categorie));
   });
 
-  routes.post("/annonces", exigerConnexion, async (req, res) => {
+  routes.post("/annonces", exigerRole("membre"), async (req, res) => {
     const donnees = schemaNouvelleAnnonce.parse(req.body);
-    res.status(201).json(await service.publier(utilisateurCourant(res).id, donnees));
+    res.status(201).json(await service.publier(utilisateurCourant(res), donnees));
   });
 
-  routes.patch("/annonces/:id/masquer", exigerRole("moderateur"), async (req, res) => {
+  routes.patch("/annonces/:id/masquer", exigerRole("admin"), async (req, res) => {
     const { id } = schemaParametres.parse(req.params);
     res.json(await service.masquer(id));
   });

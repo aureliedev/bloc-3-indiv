@@ -9,7 +9,7 @@ export async function Compte() {
     <form action={seDeconnecter}>
       <span>
         {utilisateur.nom}
-        {utilisateur.role === "moderateur" && " (modération)"}
+        {utilisateur.admin && " (admin)"}
       </span>
       <button className="discret">Se déconnecter</button>
     </form>

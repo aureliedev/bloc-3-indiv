@@ -1,6 +1,7 @@
 import "server-only";
+import { redirect } from "next/navigation";
 import type { Annonce, Categorie, NouvelleAnnonce, Notification } from "./annonce";
-import type { Utilisateur } from "./comptes";
+import type { Utilisateur } from "./session";
 
 // Les microservices sont appelés depuis le serveur Next.js, jamais depuis le navigateur.
 const services = {
@@ -20,11 +21,13 @@ async function appeler<T>(service: keyof typeof services, chemin: string, option
     method: methode,
     headers: {
       ...(corps !== undefined && { "content-type": "application/json" }),
-      ...(utilisateur && { "x-user-id": utilisateur.id, "x-user-role": utilisateur.role }),
+      ...(utilisateur && { authorization: `Bearer ${utilisateur.jeton}` }),
     },
     body: corps === undefined ? undefined : JSON.stringify(corps),
     signal: AbortSignal.timeout(5000),
   });
+  // Le jeton n'est plus accepté : il faut se reconnecter.
+  if (reponse.status === 401) redirect("/connexion");
   if (!reponse.ok) throw new Error(`${service} a répondu ${reponse.status} à ${methode} ${chemin}`);
   return (await reponse.json()) as T;
 }

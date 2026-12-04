@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { ErreurHttp, schemaCategorie, type AnnoncePubliee, type Categorie } from "@epouvante/commun";
+import {
+  ErreurHttp,
+  schemaCategorie,
+  type AnnoncePubliee,
+  type Categorie,
+  type Utilisateur,
+} from "@epouvante/commun";
 import { z } from "zod";
 
 export const schemaNouvelleAnnonce = z.object({
@@ -13,6 +19,8 @@ export type NouvelleAnnonce = z.infer<typeof schemaNouvelleAnnonce>;
 export interface Annonce extends NouvelleAnnonce {
   id: string;
   auteurId: string;
+  /** Copié à la publication, car l'identifiant Keycloak est illisible. */
+  auteurPseudo: string;
   statut: "publiee" | "masquee";
   publieeLe: string;
 }
@@ -36,11 +44,12 @@ export class ServiceAnnonces {
     this.#publierEvenement = publierEvenement;
   }
 
-  async publier(auteurId: string, donnees: NouvelleAnnonce): Promise<Annonce> {
+  async publier(auteur: Utilisateur, donnees: NouvelleAnnonce): Promise<Annonce> {
     const annonce: Annonce = {
       ...donnees,
       id: randomUUID(),
-      auteurId,
+      auteurId: auteur.id,
+      auteurPseudo: auteur.pseudo,
       statut: "publiee",
       publieeLe: new Date().toISOString(),
     };
@@ -48,7 +57,7 @@ export class ServiceAnnonces {
     await this.#publierEvenement({
       type: "annonce.publiee",
       annonceId: annonce.id,
-      auteurId,
+      auteurId: auteur.id,
       titre: annonce.titre,
       categorie: annonce.categorie,
       publieeLe: annonce.publieeLe,

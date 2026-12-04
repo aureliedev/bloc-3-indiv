@@ -2,7 +2,7 @@
 
 Prototype de la plateforme de **La Petite Maison de l'Épouvante** : un espace de troc où un membre publie un article à échanger ou à donner, et où les personnes intéressées par sa catégorie reçoivent une notification.
 
-Le projet avance par étapes. Le back, ses bases PostgreSQL et le front sont en place. La suite : Keycloak, Kafka, CI/CD, Minikube et observabilité.
+Le projet avance par étapes. Le back, ses bases PostgreSQL, le front et la connexion par Keycloak sont en place. La suite : Kafka, CI/CD, Minikube et observabilité.
 
 | Dossier | Contenu | Technologies |
 |---|---|---|
@@ -24,24 +24,30 @@ Depuis la racine du projet :
 (cd Back && npm install && cp -n .env.example .env)
 ```
 
-Remplacez ensuite tous les mots de passe `change-me` dans `Back/.env` **avant** le premier démarrage de la base : ils sont enregistrés à sa création. Utilisez une valeur différente pour chacun (par exemple avec `openssl rand -hex 16`). Ce fichier est ignoré par Git.
+Remplacez ensuite toutes les valeurs `change-me` dans `Back/.env` **avant** le premier démarrage de la base : ils sont enregistrés à sa création. Utilisez une valeur différente pour chacun (par exemple avec `openssl rand -hex 16`), et `openssl rand -hex 32` pour `SESSION_SECRET`. Ce fichier est ignoré par Git.
 
 ## Lancement
 
-Toute l'application (front, microservices et PostgreSQL), dans Docker :
+Toute l'application (front, microservices, Keycloak et PostgreSQL), dans Docker :
 
 ```bash
 cd Back
 npm run docker:up
 ```
 
-Ouvrez ensuite http://localhost:3000 et connectez-vous avec un compte fictif, sans mot de passe : Alice et Bob sont membres, Momo fait la modération.
+Ouvrez ensuite http://localhost:3000. Créez un compte, ou connectez-vous avec un compte de démonstration (mot de passe : `DEMO_PASSWORD`, dans `Back/.env`) :
+
+| Compte | Rôle |
+|---|---|
+| `alice`, `bob` | `membre` |
+| `momo` | `admin` |
 
 | Service | Adresse | Conteneur |
 |---|---|---|
 | Front | http://localhost:3000 | `bloc-3-indiv-front` |
 | Microservice `annonces` | http://localhost:3001 | `bloc-3-indiv-back-annonces` |
 | Microservice `notifications` | http://localhost:3002 | `bloc-3-indiv-back-notifications` |
+| Keycloak | http://localhost:8080 | `bloc-3-indiv-keycloak` |
 | PostgreSQL | `localhost:5432` | `bloc-3-indiv-postgres` |
 
 Pour développer avec rechargement automatique, arrêtez d'abord le conteneur concerné, depuis `Back` :
@@ -53,11 +59,11 @@ Pour développer avec rechargement automatique, arrêtez d'abord le conteneur co
 
 | Page | Accès | Rôle |
 |---|---|---|
-| `/` | public | Consulter et filtrer les annonces ; les masquer (modération) |
-| `/annonces/nouvelle` | connecté | Publier une annonce |
-| `/interets` | connecté | Choisir ses centres d'intérêt |
-| `/notifications` | connecté | Lire ses notifications |
-| `/connexion` | public | Choisir un compte fictif |
+| `/` | public | Consulter et filtrer les annonces ; les masquer (admin) |
+| `/annonces/nouvelle` | membre | Publier une annonce |
+| `/interets` | membre | Choisir ses centres d'intérêt |
+| `/notifications` | membre | Lire ses notifications |
+| `/connexion` | public | Se connecter ou créer un compte, sur Keycloak |
 
 Le navigateur ne contacte jamais les microservices : c'est le serveur Next.js qui les appelle.
 
@@ -66,24 +72,36 @@ Le navigateur ne contacte jamais les microservices : c'est le serveur Next.js qu
 | Service | Route | Accès | Rôle |
 |---|---|---|---|
 | `annonces` | `GET /annonces?categorie=film` | public | Lister les annonces (filtre facultatif) |
-| `annonces` | `POST /annonces` | connecté | Publier une annonce |
-| `annonces` | `PATCH /annonces/:id/masquer` | modérateur | Masquer une annonce |
-| `notifications` | `GET /interets` | connecté | Lire ses centres d'intérêt |
-| `notifications` | `PUT /interets` | connecté | Remplacer ses centres d'intérêt |
-| `notifications` | `GET /notifications` | connecté | Lire ses notifications |
+| `annonces` | `POST /annonces` | `membre` | Publier une annonce |
+| `annonces` | `PATCH /annonces/:id/masquer` | `admin` | Masquer une annonce |
+| `notifications` | `GET /interets` | `membre` | Lire ses centres d'intérêt |
+| `notifications` | `PUT /interets` | `membre` | Remplacer ses centres d'intérêt |
+| `notifications` | `GET /notifications` | `membre` | Lire ses notifications |
 | les deux | `GET /health` | technique | Le service répond |
 | les deux | `GET /ready` | technique | Le service accède à sa base (503 sinon) |
 | les deux | `GET /metrics` | technique | Métriques Prometheus |
 
 Catégories : `figurine`, `jeu`, `film`, `bd`, `fanzine`, `goodie`. Types d'annonce : `echange`, `don`.
 
-> **Authentification simulée.** Avant l'arrivée de Keycloak, le front propose des comptes sans mot de passe, et les microservices lisent l'identité dans les en-têtes `x-user-id` et `x-user-role` (`membre` ou `moderateur`), que n'importe qui peut falsifier. Les services ne doivent donc pas être exposés hors de la machine.
+Les routes protégées attendent un jeton Keycloak dans l'en-tête `Authorization: Bearer …`. Elles répondent 401 sans jeton valide, et 403 sans le rôle demandé.
 
 ```bash
-curl -X POST http://localhost:3001/annonces \
-  -H 'content-type: application/json' -H 'x-user-id: alice' \
-  -d '{"titre":"Figurine Nosferatu","categorie":"figurine","type":"echange"}'
+curl http://localhost:3001/annonces
 ```
+
+## Connexion et rôles
+
+| Rôle | Droits | Attribution |
+|---|---|---|
+| aucun (visiteur) | Consulter les annonces | |
+| `membre` | Publier, choisir ses centres d'intérêt, lire ses notifications | Automatique à la création du compte |
+| `admin` | Comme `membre`, et masquer une annonce | À la main, dans la console Keycloak |
+
+**Console Keycloak :** http://localhost:8080, utilisateur `admin`, mot de passe `KEYCLOAK_ADMIN_PASSWORD` (dans `Back/.env`). Ce compte gère Keycloak ; il n'a rien à voir avec le rôle `admin` du site.
+
+**Donner le rôle `admin` :** dans la console, choisissez le realm `epouvante`, puis *Users*, la personne, *Role mapping* et *Assign role*. Elle doit ensuite se reconnecter.
+
+**Configuration :** `Back/keycloak/epouvante-realm.json` n'est importé que si le realm n'existe pas encore. Une modification de ce fichier, ou de `FRONT_URL`, `KEYCLOAK_CLIENT_SECRET` et `DEMO_PASSWORD`, n'a donc pas d'effet sur un Keycloak déjà initialisé.
 
 ## Commandes
 
@@ -115,7 +133,7 @@ Un seul serveur PostgreSQL héberge une base par service. Chaque base a son prop
 |---|---|
 | `annonces` | Table `annonces` |
 | `notifications` | Tables `interets` et `notifications` |
-| `keycloak` | Vide, prête pour Keycloak |
+| `keycloak` | Comptes, rôles et réglages de Keycloak |
 | `sonarqube` | Vide, prête pour SonarQube |
 
 **Migrations :** chaque service applique au démarrage les fichiers SQL de son dossier `migrations/` qui ne l'ont pas encore été. Pour modifier une table, ajoutez un fichier (`002_….sql`) ; ne modifiez jamais un fichier déjà appliqué.

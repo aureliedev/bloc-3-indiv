@@ -1,6 +1,6 @@
 import { after, before, describe } from "node:test";
 import { migrer } from "@epouvante/commun";
-import { demarrerPostgres } from "@epouvante/commun/test";
+import { demarrerPostgres } from "@epouvante/commun/test/postgres";
 import type { Pool } from "pg";
 import { DepotNotificationsPostgres } from "../../src/depot-postgres.ts";
 import { verifierDepotNotifications } from "../contrat-depot.ts";

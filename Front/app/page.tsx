@@ -51,7 +51,7 @@ async function Annonces({ searchParams }: Props) {
       </nav>
       <ListeAnnonces
         annonces={annonces.map((a) => ({ ...a, date: formaterDate(a.publieeLe) }))}
-        peutModerer={utilisateur?.role === "moderateur"}
+        peutMasquer={utilisateur?.admin ?? false}
       />
     </>
   );

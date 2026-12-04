@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Mot de passe des comptes de démonstration.
+process.loadEnvFile("../Back/.env");
+
 export default defineConfig({
   testDir: "e2e",
   // Les tests partagent une même base : ils s'exécutent l'un après l'autre.
