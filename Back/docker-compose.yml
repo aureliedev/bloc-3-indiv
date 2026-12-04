@@ -1,6 +1,42 @@
 name: bloc-3-indiv
 
 services:
+  annonces:
+    build:
+      context: .
+      args:
+        SERVICE: annonces
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      # Identité simulée par en-têtes jusqu'à Keycloak : ports ouverts en local uniquement
+      AUTH_MODE: simulee
+    ports:
+      - "127.0.0.1:3001:3001"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  notifications:
+    build:
+      context: .
+      args:
+        SERVICE: notifications
+    restart: unless-stopped
+    environment:
+      PORT: 3002
+      # Identité simulée par en-têtes jusqu'à Keycloak : ports ouverts en local uniquement
+      AUTH_MODE: simulee
+    ports:
+      - "127.0.0.1:3002:3002"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   postgres:
     image: postgres:17
     restart: unless-stopped

@@ -1,0 +1,22 @@
+import { exigerConnexion, utilisateurCourant } from "@epouvante/commun";
+import { Router } from "express";
+import { schemaInterets, type ServiceNotifications } from "./notification.ts";
+
+export function creerRoutes(service: ServiceNotifications): Router {
+  const routes = Router();
+
+  routes.get("/interets", exigerConnexion, async (_req, res) => {
+    res.json({ categories: await service.lireInterets(utilisateurCourant(res).id) });
+  });
+
+  routes.put("/interets", exigerConnexion, async (req, res) => {
+    const { categories } = schemaInterets.parse(req.body);
+    res.json({ categories: await service.choisirInterets(utilisateurCourant(res).id, categories) });
+  });
+
+  routes.get("/notifications", exigerConnexion, async (_req, res) => {
+    res.json(await service.lister(utilisateurCourant(res).id));
+  });
+
+  return routes;
+}

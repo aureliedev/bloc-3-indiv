@@ -1,0 +1,14 @@
+{
+  "name": "@epouvante/annonces",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "AUTH_MODE=simulee node --watch src/index.ts"
+  },
+  "dependencies": {
+    "@epouvante/commun": "0.1.0",
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
+  }
+}

@@ -6,21 +6,24 @@
   "engines": {
     "node": ">=24"
   },
+  "workspaces": [
+    "packages/*",
+    "services/*"
+  ],
   "scripts": {
-    "dev": "node --env-file=.env --watch src/index.ts",
-    "start": "node --env-file-if-exists=.env src/index.ts",
+    "dev:annonces": "npm run dev -w @epouvante/annonces",
+    "dev:notifications": "npm run dev -w @epouvante/notifications",
     "typecheck": "tsc",
-    "db:up": "docker compose up -d --wait",
-    "db:down": "docker compose down"
-  },
-  "dependencies": {
-    "express": "^5.3.0",
-    "pg": "^8.23.1"
+    "test": "node --test \"packages/*/test/**/*.test.ts\" \"services/*/test/**/*.test.ts\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude=\"**/test/**\" --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 \"packages/*/test/**/*.test.ts\" \"services/*/test/**/*.test.ts\"",
+    "docker:up": "docker compose up -d --build --wait",
+    "docker:down": "docker compose down",
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose stop postgres"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.4",
-    "@types/pg": "^8.23.1",
     "typescript": "^5.9.3"
   }
 }
