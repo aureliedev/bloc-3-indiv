@@ -12,7 +12,7 @@ export function creerLogger(service: string): Logger {
 
 /** Démarre le serveur et termine les requêtes en cours avant l'arrêt du conteneur. */
 export function demarrer(app: Express, port: number, logger: Logger, pool: Pool): void {
-  const serveur = app.listen(port, (err) => {
+  const serveur = app.listen(port, process.env.HOST ?? "0.0.0.0", (err) => {
     if (err) {
       logger.fatal({ err }, "démarrage impossible");
       process.exit(1);

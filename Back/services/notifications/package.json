@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "AUTH_MODE=simulee node --env-file=../../.env --watch src/index.ts"
+    "dev": "AUTH_MODE=simulee HOST=127.0.0.1 node --env-file=../../.env --watch src/index.ts"
   },
   "dependencies": {
     "@epouvante/commun": "0.1.0",

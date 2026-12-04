@@ -72,3 +72,44 @@ Choix, difficultés et limites, notés étape par étape.
 - L'annonce est enregistrée, puis l'événement est émis : une panne entre les deux perdrait la notification. À traiter avec Kafka (étape 5), par exemple avec une table d'envoi (*transactional outbox*).
 - Les échanges avec PostgreSQL ne sont pas chiffrés, et l'utilisateur d'un service est propriétaire de ses tables. À reprendre dans le plan de remédiation.
 - Aucune sauvegarde n'est en place.
+
+## Étape 3 : front
+
+### Choix
+
+| Choix | Raison |
+|---|---|
+| Les microservices sont appelés par le serveur Next.js, jamais par le navigateur | L'identité n'est pas manipulée dans le navigateur, et il n'y a pas de CORS à ouvrir. |
+| Saisie contrôlée par le front et par le microservice | Le front affiche des messages clairs ; le microservice fait autorité, car on peut l'appeler sans passer par le front. |
+| Pas de cache des annonces côté front | Plusieurs réplicas afficheront toujours la même liste. À réévaluer selon les tests de charge. |
+| Image Docker « standalone » | Elle ne contient que les fichiers nécessaires à l'exécution, sans droits root. |
+| Police Atkinson Hyperlegible pour le texte | Conçue pour la basse vision. La police décorative est réservée au nom du site et au titre de page. |
+| Jaune et noir | Référence aux couvertures des *gialli*, et contraste élevé. |
+
+### Accessibilité (RGAA)
+
+- Langue déclarée, lien d'évitement, titre propre à chaque page, focus visible, navigation au clavier.
+- Erreurs de formulaire reliées à leur champ, focus placé sur le premier champ en erreur, saisie conservée.
+- Messages de confirmation annoncés aux lecteurs d'écran.
+- Aucune information donnée par la couleur seule ; pages utilisables sur 320 pixels de large.
+- Contrôle automatique par axe dans les tests. **Ce n'est pas un audit RGAA** : axe ne détecte qu'une partie des défauts. Il reste à faire un contrôle manuel, notamment avec un lecteur d'écran.
+
+### Tests
+
+- 5 tests unitaires sur la saisie d'une annonce.
+- 10 tests de bout en bout avec Playwright (7 parcours et 3 tests d'accessibilité), joués sur les vraies images Docker dans une pile séparée, supprimée à la fin avec ses données.
+- Le parcours de panne arrête le service `annonces` : la saisie est conservée, les autres pages fonctionnent, et le bouton « Réessayer » rétablit la liste.
+
+### Difficultés
+
+- Next.js 16 avec *Cache Components* impose de charger à part, derrière `Suspense`, tout ce qui dépend de la session ou de l'URL.
+- React vide un formulaire après son envoi, même en cas d'erreur : les valeurs saisies sont renvoyées par le serveur et réaffichées.
+- Les tests ont révélé que le titre de la page disparaissait brièvement après une publication, à cause d'un réaffichage complet inutile. Il a été supprimé.
+
+### Limites
+
+- La connexion est fictive : il suffit de choisir un compte, ou de modifier le cookie (étape 4).
+- Les notifications affichées dans les tests sont insérées directement en base, en attendant Kafka (étape 5).
+- L'auteur d'une annonce est affiché par son identifiant. Avec Keycloak, ce sera un identifiant technique : il faudra enregistrer un pseudonyme.
+- La politique de sécurité du contenu (CSP) autorise les scripts intégrés à la page, dont Next.js a besoin pour les pages prérendues. À reprendre dans le plan de remédiation.
+- Une annonce masquée ne peut pas être rétablie depuis l'interface.

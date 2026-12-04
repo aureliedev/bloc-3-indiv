@@ -1,69 +1,58 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { ListeAnnonces } from "@/components/liste-annonces";
+import { categories, estCategorie } from "@/lib/annonce";
+import { listerAnnonces } from "@/lib/api";
+import { formaterDate } from "@/lib/dates";
+import { utilisateurCourant } from "@/lib/session";
 
-export default function Home() {
+export const metadata: Metadata = {
+  // Le modèle de titre du layout ne s'applique pas à la page du même dossier.
+  title: { absolute: "Annonces de troc | La Petite Maison de l'Épouvante" },
+};
+
+type Props = Pick<PageProps<"/">, "searchParams">;
+
+export default function PageAnnonces({ searchParams }: Props) {
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <>
+      <h1>Annonces de troc</h1>
+      <p>Figurines, films, jeux : échangez ou donnez entre passionnés.</p>
+      <Suspense fallback={<p>Chargement des annonces…</p>}>
+        <Annonces searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+async function Annonces({ searchParams }: Props) {
+  const { categorie } = await searchParams;
+  const filtre = estCategorie(categorie) ? categorie : undefined;
+  const [annonces, utilisateur] = await Promise.all([listerAnnonces(filtre), utilisateurCourant()]);
+
+  return (
+    <>
+      <nav aria-label="Filtrer par catégorie" className="filtres">
+        <ul>
+          <li>
+            <Link href="/" aria-current={filtre ? undefined : "true"}>
+              Toutes
+            </Link>
+          </li>
+          {Object.entries(categories).map(([valeur, texte]) => (
+            <li key={valeur}>
+              <Link href={`/?categorie=${valeur}`} aria-current={filtre === valeur ? "true" : undefined}>
+                {texte}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <ListeAnnonces
+        annonces={annonces.map((a) => ({ ...a, date: formaterDate(a.publieeLe) }))}
+        peutModerer={utilisateur?.role === "moderateur"}
+      />
+    </>
   );
 }

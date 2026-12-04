@@ -1,7 +1,32 @@
+# Ce nom sert de préfixe aux conteneurs et aux images (COMPOSE_PROJECT_NAME).
 name: bloc-3-indiv
 
 services:
+  front:
+    container_name: ${COMPOSE_PROJECT_NAME}-front
+    image: ${COMPOSE_PROJECT_NAME}-front
+    build: ../Front
+    restart: unless-stopped
+    depends_on:
+      annonces:
+        condition: service_healthy
+      notifications:
+        condition: service_healthy
+    environment:
+      AUTH_MODE: simulee
+      ANNONCES_URL: http://annonces:3001
+      NOTIFICATIONS_URL: http://notifications:3002
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   annonces:
+    container_name: ${COMPOSE_PROJECT_NAME}-back-annonces
+    image: ${COMPOSE_PROJECT_NAME}-back-annonces
     build:
       context: .
       args:
@@ -25,6 +50,8 @@ services:
       retries: 10
 
   notifications:
+    container_name: ${COMPOSE_PROJECT_NAME}-back-notifications
+    image: ${COMPOSE_PROJECT_NAME}-back-notifications
     build:
       context: .
       args:
@@ -48,6 +75,7 @@ services:
       retries: 10
 
   postgres:
+    container_name: ${COMPOSE_PROJECT_NAME}-postgres
     image: postgres:17
     restart: unless-stopped
     environment:

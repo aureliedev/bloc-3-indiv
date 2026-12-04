@@ -2,7 +2,7 @@
 
 Prototype de la plateforme de **La Petite Maison de l'Épouvante** : un espace de troc où un membre publie un article à échanger ou à donner, et où les personnes intéressées par sa catégorie reçoivent une notification.
 
-Le projet avance par étapes. Le back et ses bases PostgreSQL sont en place. La suite : front, Keycloak, Kafka, CI/CD, Minikube et observabilité.
+Le projet avance par étapes. Le back, ses bases PostgreSQL et le front sont en place. La suite : Keycloak, Kafka, CI/CD, Minikube et observabilité.
 
 | Dossier | Contenu | Technologies |
 |---|---|---|
@@ -28,28 +28,38 @@ Remplacez ensuite tous les mots de passe `change-me` dans `Back/.env` **avant** 
 
 ## Lancement
 
-Le back (les deux microservices et PostgreSQL), dans Docker :
+Toute l'application (front, microservices et PostgreSQL), dans Docker :
 
 ```bash
 cd Back
 npm run docker:up
 ```
 
-Le front, dans un autre terminal :
+Ouvrez ensuite http://localhost:3000 et connectez-vous avec un compte fictif, sans mot de passe : Alice et Bob sont membres, Momo fait la modération.
 
-```bash
-cd Front
-npm run dev
-```
+| Service | Adresse | Conteneur |
+|---|---|---|
+| Front | http://localhost:3000 | `bloc-3-indiv-front` |
+| Microservice `annonces` | http://localhost:3001 | `bloc-3-indiv-back-annonces` |
+| Microservice `notifications` | http://localhost:3002 | `bloc-3-indiv-back-notifications` |
+| PostgreSQL | `localhost:5432` | `bloc-3-indiv-postgres` |
 
-| Service | Adresse |
-|---|---|
-| Front | http://localhost:3000 |
-| Microservice `annonces` | http://localhost:3001 |
-| Microservice `notifications` | http://localhost:3002 |
-| PostgreSQL | `localhost:5432` |
+Pour développer avec rechargement automatique, arrêtez d'abord le conteneur concerné, depuis `Back` :
 
-Pour développer un microservice avec rechargement automatique, arrêtez son conteneur (`docker compose stop annonces`), puis lancez `npm run dev:annonces`.
+- front : `docker compose stop front`, puis `npm run dev` depuis `Front` ;
+- microservice : `docker compose stop annonces`, puis `npm run dev:annonces` depuis `Back`.
+
+## Pages
+
+| Page | Accès | Rôle |
+|---|---|---|
+| `/` | public | Consulter et filtrer les annonces ; les masquer (modération) |
+| `/annonces/nouvelle` | connecté | Publier une annonce |
+| `/interets` | connecté | Choisir ses centres d'intérêt |
+| `/notifications` | connecté | Lire ses notifications |
+| `/connexion` | public | Choisir un compte fictif |
+
+Le navigateur ne contacte jamais les microservices : c'est le serveur Next.js qui les appelle.
 
 ## API
 
@@ -67,7 +77,7 @@ Pour développer un microservice avec rechargement automatique, arrêtez son con
 
 Catégories : `figurine`, `jeu`, `film`, `bd`, `fanzine`, `goodie`. Types d'annonce : `echange`, `don`.
 
-> **Authentification simulée.** Avant l'arrivée de Keycloak, l'identité est lue dans les en-têtes `x-user-id` et `x-user-role` (`membre` ou `moderateur`), que n'importe qui peut falsifier. Les services ne doivent donc pas être exposés hors de la machine.
+> **Authentification simulée.** Avant l'arrivée de Keycloak, le front propose des comptes sans mot de passe, et les microservices lisent l'identité dans les en-têtes `x-user-id` et `x-user-role` (`membre` ou `moderateur`), que n'importe qui peut falsifier. Les services ne doivent donc pas être exposés hors de la machine.
 
 ```bash
 curl -X POST http://localhost:3001/annonces \
@@ -80,9 +90,11 @@ curl -X POST http://localhost:3001/annonces \
 | Dossier | Commande | Rôle |
 |---|---|---|
 | `Front` | `npm run dev` | Lance le serveur de développement |
-| `Front` | `npm run build` | Compile pour la production |
-| `Front` | `npm start` | Lance la version compilée |
+| `Front` | `npm run build` | Compile pour la production (l'image Docker le fait aussi) |
 | `Front` | `npm run lint` | Analyse le code avec ESLint |
+| `Front` | `npm run typecheck` | Vérifie les types |
+| `Front` | `npm test` | Lance les tests unitaires |
+| `Front` | `npm run test:e2e` | Teste l'application dans un navigateur, sur une pile Docker jetable |
 | `Back` | `npm run docker:up` | Construit et démarre tous les conteneurs |
 | `Back` | `npm run docker:down` | Arrête les conteneurs en conservant la base |
 | `Back` | `npm run dev:annonces` | Lance `annonces` avec rechargement automatique |
@@ -92,6 +104,8 @@ curl -X POST http://localhost:3001/annonces \
 | `Back` | `npm run test:coverage` | Lance tous les tests et échoue sous 80 % de couverture (Docker requis) |
 | `Back` | `npm run typecheck` | Vérifie les types |
 | `Back` | `npm run db:up` / `db:down` | Démarre / arrête PostgreSQL seul |
+
+Avant le premier `npm run test:e2e`, installez le navigateur de test depuis `Front` : `npx playwright install chromium`.
 
 ## Base de données
 
