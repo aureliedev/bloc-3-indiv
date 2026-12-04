@@ -47,7 +47,7 @@ export function ListeAnnonces({ annonces, peutMasquer }: Props) {
                     }}
                   >
                     <input type="hidden" name="id" value={a.id} />
-                    <button className="discret">
+                    <button type="submit" className="discret">
                       Masquer<span className="invisible"> l&apos;annonce « {a.titre} »</span>
                     </button>
                   </form>

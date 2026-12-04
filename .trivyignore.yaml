@@ -1,0 +1,77 @@
+# Vulnérabilités acceptées, avec leur raison et une date de fin : Trivy les signalera de nouveau ensuite.
+#
+# tar 7 : utilisé seulement pour installer le client Kafka. La version corrigée (tar 8) est incompatible
+# avec l'outil d'installation. tar est supprimé des images Docker (voir Back/Dockerfile).
+vulnerabilities:
+  - id: CVE-2026-140230
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140231
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140234
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140235
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140236
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140238
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140239
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140240
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140241
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140244
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140245
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140246
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140247
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140248
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140249
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140250
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140251
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140252
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images

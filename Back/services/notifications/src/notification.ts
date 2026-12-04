@@ -4,7 +4,7 @@ import { z } from "zod";
 
 // Une liste vide est acceptée : c'est la façon de ne plus recevoir de notifications.
 export const schemaInterets = z.object({
-  categories: z.array(schemaCategorie).transform((liste) => [...new Set(liste)].sort()),
+  categories: z.array(schemaCategorie).transform((liste) => [...new Set(liste)].sort((a, b) => a.localeCompare(b, "en"))),
 });
 
 export interface Notification {

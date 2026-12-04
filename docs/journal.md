@@ -194,3 +194,41 @@ Choix, difficultés et limites, notés étape par étape.
 - Il faut recharger la page Notifications pour voir les nouvelles. Il n'y a pas d'envoi d'e-mail.
 - Une notification reste affichée même si l'annonce est ensuite masquée.
 - Les annonces publiées avant cette étape ne donnent lieu à aucune notification.
+
+## Étape 6 : CI/CD
+
+### Choix
+
+| Choix | Raison |
+|---|---|
+| Pipeline exécuté sur les serveurs de GitHub | Le dépôt est public : avec un runner sur le poste, une pull request malveillante pourrait y exécuter du code. |
+| SonarQube jetable dans le pipeline, permanent sur le poste | Le pipeline ne dépend d'aucune machine. L'historique des analyses est conservé sur le poste, dans PostgreSQL. |
+| Seuil de qualité sur l'ensemble du code | Le seuil par défaut ne juge que le nouveau code. Dans un SonarQube vierge, il ne vérifierait rien. |
+| Mêmes scripts sur le poste et dans le pipeline | Une erreur du pipeline peut être reproduite sans faire de push. |
+| Images testées, analysées, puis publiées sans être reconstruites | Ce qui est publié est exactement ce qui a été testé. |
+| Trivy bloque les vulnérabilités hautes et critiques qui ont un correctif | Bloquer sans correctif disponible arrêterait le projet sans action possible. |
+| Exceptions écrites, justifiées et limitées dans le temps | Une vulnérabilité acceptée n'est pas oubliée. |
+| Actions GitHub et Trivy désignés par leur empreinte | Une version peut être remplacée par une version piégée, pas une empreinte. |
+| Droits minimaux | Seule la publication peut écrire dans le registre d'images. Aucun mot de passe n'est enregistré dans GitHub. |
+
+### Résultats
+
+- SonarQube : notes A en sécurité, fiabilité et maintenabilité, 94,7 % de couverture, aucune duplication.
+- Trivy : 26 alertes hautes par image avant correction, aucune après. Les correctifs d'Alpine sont appliqués et `npm`, inutile à l'exécution, est retiré des images.
+- Gitleaks : aucun secret dans l'historique Git (contrôle ponctuel, hors pipeline).
+- Vérifié : Trivy bloque une image vulnérable et un faux secret ; SonarQube a bloqué la première analyse.
+
+### Difficultés
+
+- La première analyse SonarQube a échoué sur la fiabilité : deux tris sans règle explicite et deux boutons sans type. Le code a été corrigé.
+- SonarQube signalait trois fichiers « sans test », alors qu'ils appellent des tests partagés. Cette règle est désactivée pour eux.
+- Un test de panne attendait 5 secondes, comme le front avant d'afficher l'erreur : il échouait parfois. Son délai a été doublé.
+
+### Limites
+
+- Sur le front, la couverture ne porte que sur la validation des annonces. Les pages et la connexion sont testées dans un navigateur, sans mesure ; elles sont exclues du calcul.
+- Le SonarQube du pipeline est supprimé après chaque analyse : pour consulter le détail d'une erreur, il faut relancer l'analyse sur le poste.
+- Les images ne fonctionnent que sur processeur ARM, comme le Mac et son Minikube.
+- Les images de PostgreSQL, Keycloak et Kafka ne sont pas analysées. À faire pendant l'audit (étape 9).
+- 18 vulnérabilités de `tar` sont acceptées jusqu'au 1er mars 2027 (voir l'étape 5).
+- Le déploiement automatique n'existe pas encore : il viendra avec Minikube (étape 7).

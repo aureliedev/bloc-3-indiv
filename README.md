@@ -2,12 +2,14 @@
 
 Prototype de la plateforme de **La Petite Maison de l'Épouvante** : un espace de troc où un membre publie un article à échanger ou à donner, et où les personnes intéressées par sa catégorie reçoivent une notification.
 
-Le projet avance par étapes. Le back, ses bases PostgreSQL, le front, la connexion par Keycloak et les notifications par Kafka sont en place. La suite : CI/CD, Minikube et observabilité.
+Le projet avance par étapes. Le back, ses bases PostgreSQL, le front, la connexion par Keycloak les notifications par Kafka et le pipeline CI/CD sont en place. La suite : Minikube et observabilité.
 
 | Dossier | Contenu | Technologies |
 |---|---|---|
 | [`Front/`](Front/) | Interface web | Next.js 16, React 19, TypeScript |
 | [`Back/`](Back/) | Microservices, base de données et messages | Node 24, Express 5, TypeScript, PostgreSQL 17, Kafka 4 |
+| [`.github/workflows/`](.github/workflows/) | Pipeline CI/CD | GitHub Actions |
+| [`outils/`](outils/) | Scripts utilisés sur le poste et dans le pipeline | Bash, SonarQube, Trivy |
 | [`docs/`](docs/) | Journal des choix, difficultés et limites | Markdown |
 
 ## Prérequis
@@ -21,10 +23,11 @@ Depuis la racine du projet :
 
 ```bash
 (cd Front && npm install)
-(cd Back && npm install && cp -n .env.example .env)
+(cd Back && npm install)
+outils/creer-env.sh
 ```
 
-Remplacez ensuite toutes les valeurs `change-me` dans `Back/.env` **avant** le premier démarrage de la base : ils sont enregistrés à sa création. Utilisez une valeur différente pour chacun (par exemple avec `openssl rand -hex 16`), et `openssl rand -hex 32` pour `SESSION_SECRET`. Ce fichier est ignoré par Git.
+Le script crée `Back/.env` avec des mots de passe aléatoires, sans modifier un fichier existant. Ce fichier est ignoré par Git. Les mots de passe sont enregistrés à la création de la base : les changer ensuite dans le fichier ne suffit pas.
 
 ## Lancement
 
@@ -50,6 +53,7 @@ Ouvrez ensuite http://localhost:3000. Créez un compte, ou connectez-vous avec u
 | Keycloak | http://localhost:8080 | `bloc-3-indiv-keycloak` |
 | Kafka | `127.0.0.1:9094` | `bloc-3-indiv-kafka` |
 | PostgreSQL | `localhost:5432` | `bloc-3-indiv-postgres` |
+| SonarQube (seulement après `npm run sonar`) | http://localhost:9000 | `bloc-3-indiv-sonarqube` |
 
 Pour développer avec rechargement automatique, arrêtez d'abord le conteneur concerné, depuis `Back` :
 
@@ -130,6 +134,7 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
 | `Front` | `npm run lint` | Analyse le code avec ESLint |
 | `Front` | `npm run typecheck` | Vérifie les types |
 | `Front` | `npm test` | Lance les tests unitaires |
+| `Front` | `npm run test:coverage` | Lance les tests unitaires et mesure la couverture |
 | `Front` | `npm run test:e2e` | Teste l'application dans un navigateur, sur une pile Docker jetable |
 | `Back` | `npm run docker:up` | Construit et démarre tous les conteneurs |
 | `Back` | `npm run docker:down` | Arrête les conteneurs en conservant la base |
@@ -139,9 +144,31 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
 | `Back` | `npm run test:integration` | Lance les tests sur un PostgreSQL et un Kafka jetables (Docker requis) |
 | `Back` | `npm run test:coverage` | Lance tous les tests et échoue sous 80 % de couverture (Docker requis) |
 | `Back` | `npm run typecheck` | Vérifie les types |
+| `Back` | `npm run sonar` | Lance les tests, puis analyse le code avec SonarQube (Docker requis) |
+| `Back` | `npm run sonar:down` | Arrête SonarQube en conservant ses résultats |
+| `Back` | `npm run trivy` | Cherche les vulnérabilités du dépôt et des images (après `docker:up`) |
 | `Back` | `npm run db:up` / `db:down` | Démarre / arrête PostgreSQL seul |
 
 Avant le premier `npm run test:e2e`, installez le navigateur de test depuis `Front` : `npx playwright install chromium`.
+
+## CI/CD
+
+Le [pipeline](.github/workflows/ci.yml) se lance à chaque push sur `dev` ou `main`, à chaque pull request et chaque lundi. Il s'exécute sur les serveurs de GitHub et ne demande aucun secret à configurer.
+
+| Étape | Échoue si |
+|---|---|
+| Tests du back | Un test échoue, ou la couverture est sous 80 % |
+| Tests du front | ESLint, les types ou un test signalent une erreur |
+| Dépendances et secrets (Trivy) | Une vulnérabilité haute ou critique a un correctif, ou un secret est présent |
+| Qualité du code (SonarQube) | Note inférieure à A, couverture sous 80 % ou plus de 3 % de code dupliqué |
+| Images Docker | Un test dans un navigateur échoue, ou une image est vulnérable |
+| Publication (push uniquement) | Une des étapes précédentes a échoué |
+
+Les images publiées sont `ghcr.io/aureliedev/bloc-3-indiv-front`, `-back-annonces` et `-back-notifications`, pour processeur ARM. Chacune porte l'identifiant du commit et le nom de la branche.
+
+**SonarQube sur le poste :** `npm run sonar`, depuis `Back`, puis http://localhost:9000 (utilisateur `admin`, mot de passe `SONARQUBE_ADMIN_PASSWORD` dans `Back/.env`). Il utilise environ 2,4 Go de mémoire.
+
+**Accepter une vulnérabilité :** ajoutez-la dans [`.trivyignore.yaml`](.trivyignore.yaml), avec une raison et une date de fin.
 
 ## Base de données
 
@@ -152,7 +179,7 @@ Un seul serveur PostgreSQL héberge une base par service. Chaque base a son prop
 | `annonces` | Tables `annonces` et `evenements` (événements en attente d'envoi à Kafka) |
 | `notifications` | Tables `interets` et `notifications` |
 | `keycloak` | Comptes, rôles et réglages de Keycloak |
-| `sonarqube` | Vide, prête pour SonarQube |
+| `sonarqube` | Résultats et historique des analyses de code |
 
 **Migrations :** chaque service applique au démarrage les fichiers SQL de son dossier `migrations/` qui ne l'ont pas encore été. Pour modifier une table, ajoutez un fichier (`002_….sql`) ; ne modifiez jamais un fichier déjà appliqué.
 

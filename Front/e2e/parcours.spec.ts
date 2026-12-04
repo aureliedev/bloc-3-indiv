@@ -90,7 +90,8 @@ test("une panne du service annonces est expliquée, sans perdre la saisie ni blo
   arreterAnnonces();
   try {
     await page.getByRole("button", { name: "Publier l'annonce" }).click();
-    await expect(page.getByRole("status")).toContainText("Le service ne répond pas");
+    // Le front attend le service 5 secondes avant d'afficher l'erreur.
+    await expect(page.getByRole("status")).toContainText("Le service ne répond pas", { timeout: 10_000 });
     await expect(page.getByRole("status")).toBeInViewport();
     await expect(page.getByLabel("Titre")).toHaveValue("Écrite pendant la panne");
     await expect(page.getByLabel("Don")).toBeChecked();
@@ -99,7 +100,7 @@ test("une panne du service annonces est expliquée, sans perdre la saisie ni blo
     await expect(page.getByRole("button", { name: "Enregistrer" })).toBeVisible();
 
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Le service ne répond pas" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Le service ne répond pas" })).toBeVisible({ timeout: 10_000 });
   } finally {
     relancerAnnonces();
   }

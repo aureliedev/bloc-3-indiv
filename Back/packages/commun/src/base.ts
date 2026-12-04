@@ -28,7 +28,7 @@ export async function ouvrirBase(service: string, migrations: URL, logger: Logge
  * Tout passe dans une transaction : en cas d'erreur, la base reste dans son état initial.
  */
 export async function migrer(pool: Pool, dossier: URL): Promise<string[]> {
-  const fichiers = (await readdir(dossier)).filter((f) => f.endsWith(".sql")).sort();
+  const fichiers = (await readdir(dossier)).filter((f) => f.endsWith(".sql")).sort((a, b) => a.localeCompare(b, "en"));
   const client = await pool.connect();
   try {
     await client.query("BEGIN");

@@ -11,7 +11,7 @@ export async function Compte() {
         {utilisateur.nom}
         {utilisateur.admin && " (admin)"}
       </span>
-      <button className="discret">Se déconnecter</button>
+      <button type="submit" className="discret">Se déconnecter</button>
     </form>
   );
 }

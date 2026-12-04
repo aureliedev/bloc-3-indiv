@@ -16,13 +16,17 @@
     "typecheck": "tsc",
     "test": "node --test \"packages/*/test/*.test.ts\" \"services/*/test/*.test.ts\"",
     "test:integration": "node --test \"packages/*/test/integration/*.test.ts\" \"services/*/test/integration/*.test.ts\"",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude=\"**/test/**\" --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 \"packages/*/test/**/*.test.ts\" \"services/*/test/**/*.test.ts\"",
+    "test:coverage": "mkdir -p coverage && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --experimental-test-coverage --test-coverage-exclude=\"**/test/**\" --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 \"packages/*/test/**/*.test.ts\" \"services/*/test/**/*.test.ts\"",
     "docker:up": "docker compose up -d --build --wait",
     "docker:down": "docker compose down",
+    "sonar": "npm run test:coverage && npm --prefix ../Front run test:coverage && ../outils/sonar.sh",
+    "sonar:down": "docker compose --profile qualite stop sonarqube",
+    "trivy": "../outils/trivy.sh fichiers && ../outils/trivy.sh images",
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose stop postgres"
   },
   "devDependencies": {
+    "@sonar/scan": "^5.1.0",
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.4",
     "@types/pg": "^8.23.1",
