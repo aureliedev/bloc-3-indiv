@@ -223,6 +223,7 @@ Choix, difficultés et limites, notés étape par étape.
 - La première analyse SonarQube a échoué sur la fiabilité : deux tris sans règle explicite et deux boutons sans type. Le code a été corrigé.
 - SonarQube signalait trois fichiers « sans test », alors qu'ils appellent des tests partagés. Cette règle est désactivée pour eux.
 - Un test de panne attendait 5 secondes, comme le front avant d'afficher l'erreur : il échouait parfois. Son délai a été doublé.
+- Le premier pipeline a échoué sur les deux tests de panne : ils utilisaient une option de Docker Compose absente de la version des serveurs de GitHub (2.38.2, contre 5.8.1 sur le poste). L'échec a été reproduit avec cette version, puis corrigé avec une commande commune aux deux.
 
 ### Limites
 

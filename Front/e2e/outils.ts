@@ -48,10 +48,13 @@ export async function attendreNotification(page: Page, titre: string) {
   }).toPass({ timeout: 25_000 });
 }
 
+// « start --wait » n'existe pas dans la version de Docker Compose des serveurs de GitHub.
+const relancer = (service: string) => compose("up", "-d", "--wait", "--no-deps", "--no-recreate", "--no-build", service);
+
 export const arreterKafka = () => compose("stop", "kafka");
-export const relancerKafka = () => compose("start", "--wait", "kafka");
+export const relancerKafka = () => relancer("kafka");
 export const arreterAnnonces = () => compose("stop", "annonces");
-export const relancerAnnonces = () => compose("start", "--wait", "annonces");
+export const relancerAnnonces = () => relancer("annonces");
 
 /** Modifie la durée de vie des jetons, pour tester leur renouvellement sans attendre 5 minutes. */
 export const reglerDureeJeton = (secondes: number) =>
