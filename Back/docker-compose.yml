@@ -1,0 +1,27 @@
+name: bloc-3-indiv
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PGUSER:?}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?}
+      POSTGRES_DB: ${PGDATABASE:?}
+      SONAR_DB_USER: ${SONAR_DB_USER:?}
+      SONAR_DB_PASSWORD: ${SONAR_DB_PASSWORD:?}
+      SONAR_DB_NAME: ${SONAR_DB_NAME:?}
+    ports:
+      - "127.0.0.1:${PGPORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # -h 127.0.0.1 : n'est prêt qu'une fois les scripts d'initialisation terminés
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:
