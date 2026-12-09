@@ -301,6 +301,7 @@ Les mesures sont dans la [synthèse d'expérimentation](experimentation-kubernet
 - Le Grafana d'un autre projet utilise le port 3100 : la pile de tests est passée sur 3110.
 - Avec Minikube (5 Go), la pile Docker et la pile de tests en même temps, la mémoire manquait : 7 tests de connexion échouaient. Ils passent tous quand Minikube est arrêté.
 - Après le push, la porte qualité SonarQube a bloqué le pipeline : deux jauges créées sans être réutilisées (règle S1848). Elles sont maintenant enregistrées explicitement dans le registre de mesures.
+- Le déploiement de vérification échouait ensuite dans le pipeline : sur un cluster neuf, Kubernetes télécharge les images une par une, et Prometheus, Loki et syslog attendaient leur tour plus de 4 minutes, au-delà du délai de 5 minutes. Les téléchargements se font maintenant en parallèle et le délai passe à 10 minutes (déploiement complet en 5 min 20 sur un cluster neuf).
 
 ### Limites
 

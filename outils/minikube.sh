@@ -24,8 +24,10 @@ trap retablir EXIT
 demarrer() {
   if ! minikube status -p "$PROFIL" > /dev/null 2>&1; then
     # Les ports 80 et 443 de la machine mènent à Traefik.
+    # Les images sont téléchargées en parallèle : une par une, la supervision dépassait le délai d'attente.
     minikube start -p "$PROFIL" --driver=docker --container-runtime=containerd \
       --kubernetes-version=v1.37.0 --cpus=4 --memory=5g --addons=metrics-server \
+      --extra-config=kubelet.serialize-image-pulls=false \
       --ports=127.0.0.1:80:30080,127.0.0.1:443:30443
   fi
   helm upgrade --install cert-manager cert-manager --repo https://charts.jetstack.io --version "$CERT_MANAGER" \
@@ -56,7 +58,7 @@ deployer() {
   done
   for ressource in statefulset/prometheus statefulset/loki statefulset/syslog statefulset/grafana \
     deployment/kube-state-metrics daemonset/fluent-bit; do
-    k rollout status -n observabilite "$ressource" --timeout=5m
+    k rollout status -n observabilite "$ressource" --timeout=10m
   done
   k wait -n "$ESPACE" --for=condition=Ready certificate/certificat-site --timeout=2m
   k wait -n observabilite --for=condition=Ready certificate/certificat-grafana --timeout=2m
