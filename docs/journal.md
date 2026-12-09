@@ -302,6 +302,7 @@ Les mesures sont dans la [synthèse d'expérimentation](experimentation-kubernet
 - Avec Minikube (5 Go), la pile Docker et la pile de tests en même temps, la mémoire manquait : 7 tests de connexion échouaient. Ils passent tous quand Minikube est arrêté.
 - Après le push, la porte qualité SonarQube a bloqué le pipeline : deux jauges créées sans être réutilisées (règle S1848). Elles sont maintenant enregistrées explicitement dans le registre de mesures.
 - Le déploiement de vérification échouait ensuite dans le pipeline : sur un cluster neuf, Kubernetes télécharge les images une par une, et Prometheus, Loki et syslog attendaient leur tour plus de 4 minutes, au-delà du délai de 5 minutes. Les téléchargements se font maintenant en parallèle et le délai passe à 10 minutes (déploiement complet en 5 min 20 sur un cluster neuf).
+- Dans le pipeline, syslog redémarrait ensuite en boucle (« error writing pid file : Permission denied »), alors qu'il marchait sur Mac. Cause : l'hôte Ubuntu de GitHub protège `/usr/sbin/rsyslogd` par un profil AppArmor, qui s'appliquait aussi au rsyslog de l'image car Minikube tourne dans un conteneur privilégié. Le programme est déplacé dans `/usr/local/sbin`, que ce profil ne vise pas. Pour trouver la cause sans accès aux journaux, le script de déploiement affiche maintenant un diagnostic quand une ressource n'est pas prête.
 
 ### Limites
 
