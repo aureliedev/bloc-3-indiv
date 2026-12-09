@@ -231,7 +231,7 @@ Choix, difficultés et limites, notés étape par étape.
 - Le SonarQube du pipeline est supprimé après chaque analyse : pour consulter le détail d'une erreur, il faut relancer l'analyse sur le poste.
 - Les images ne fonctionnent que sur processeur ARM, comme le Mac et son Minikube.
 - Les images de PostgreSQL, Keycloak et Kafka ne sont pas analysées. À faire pendant l'audit (étape 9).
-- 18 vulnérabilités de `tar` sont acceptées jusqu'au 1er mars 2027 (voir l'étape 5).
+- 21 vulnérabilités de `tar` sont acceptées jusqu'au 1er mars 2027 (voir l'étape 5). Trois d'entre elles ont été découvertes par l'analyse du lundi 7 décembre 2026, sans aucune modification du code : le pipeline est passé au rouge, et elles ont été examinées puis acceptées pour la même raison.
 - Le déploiement automatique n'existe pas encore : il viendra avec Minikube (étape 7).
 
 ## Étape 7 : Minikube

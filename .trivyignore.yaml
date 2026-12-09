@@ -75,6 +75,18 @@ vulnerabilities:
     paths: [Back/package-lock.json]
     expired_at: 2027-03-01
     statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140118
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140119
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
+  - id: CVE-2026-140229
+    paths: [Back/package-lock.json]
+    expired_at: 2027-03-01
+    statement: tar ne sert qu'à l'installation et est absent des images
 
 misconfigurations:
   - id: KSV-0014
