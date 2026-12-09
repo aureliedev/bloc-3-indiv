@@ -1,0 +1,22 @@
+# Seul Grafana est accessible de l'extérieur, avec mot de passe.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana
+  annotations:
+    cert-manager.io/cluster-issuer: autorite-locale
+    cert-manager.io/duration: 720h
+    cert-manager.io/renew-before: 240h
+    cert-manager.io/private-key-rotation-policy: Always
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [grafana.epouvante.localhost]
+      secretName: certificat-grafana
+  rules:
+    - host: grafana.epouvante.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: grafana, port: { number: 3000 } } }

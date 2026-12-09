@@ -1,0 +1,53 @@
+# Un exemplaire par nœud : lit les journaux des conteneurs sur le disque du nœud.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: fluent-bit
+spec:
+  selector:
+    matchLabels: { app: fluent-bit }
+  template:
+    metadata:
+      labels: { app: fluent-bit }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "2020"
+        prometheus.io/path: /api/v2/metrics/prometheus
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: fluent-bit
+          image: fluent/fluent-bit:5.2.1
+          args: [-c, /fluent-bit/etc/fluent-bit.conf]
+          ports:
+            - containerPort: 2020
+          livenessProbe:
+            httpGet: { path: /api/v1/health, port: 2020 }
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          # root, pour lire les journaux du nœud, mais sans aucun privilège et en lecture seule
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: configuration, mountPath: /fluent-bit/etc }
+            - { name: conteneurs, mountPath: /var/log/containers, readOnly: true }
+            - { name: pods, mountPath: /var/log/pods, readOnly: true }
+            - { name: etat, mountPath: /var/lib/fluent-bit }
+      volumes:
+        - name: configuration
+          configMap: { name: fluent-bit }
+        - name: conteneurs
+          hostPath: { path: /var/log/containers }
+        - name: pods
+          hostPath: { path: /var/log/pods }
+        # Position de lecture et tampon : conservés si Fluent Bit redémarre
+        - name: etat
+          hostPath: { path: /var/lib/fluent-bit, type: DirectoryOrCreate }

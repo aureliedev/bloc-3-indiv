@@ -1,0 +1,84 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+spec:
+  selector: { app: grafana }
+  ports:
+    - port: 3000
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: grafana
+spec:
+  serviceName: grafana
+  selector:
+    matchLabels: { app: grafana }
+  template:
+    metadata:
+      labels: { app: grafana }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 472
+        runAsGroup: 472
+        fsGroup: 472
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: grafana
+          image: grafana/grafana:13.3.3
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: grafana, key: GRAFANA_ADMIN_PASSWORD } }
+            - { name: GF_SERVER_ROOT_URL, value: "https://grafana.epouvante.localhost" }
+            - { name: GF_SECURITY_COOKIE_SECURE, value: "true" }
+            - { name: GF_SECURITY_DISABLE_GRAVATAR, value: "true" }
+            - { name: GF_USERS_ALLOW_SIGN_UP, value: "false" }
+            - { name: GF_AUTH_ANONYMOUS_ENABLED, value: "false" }
+            - { name: GF_ANALYTICS_REPORTING_ENABLED, value: "false" }
+            - { name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false" }
+            - { name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES, value: "false" }
+            - { name: GF_NEWS_NEWS_FEED_ENABLED, value: "false" }
+            # Historique propre à Grafana (annotations) : 3 mois, comme Prometheus et Loki
+            - { name: GF_ANNOTATIONS_DASHBOARD_MAX_AGE, value: "90d" }
+            - { name: GF_ANNOTATIONS_API_MAX_AGE, value: "90d" }
+            - { name: GF_ANNOTATIONS_ALERTING_MAX_AGE, value: "90d" }
+            - { name: GF_DEFAULT_PREFERENCES_LANGUAGE, value: "fr-FR" }
+            - { name: GF_PATHS_PROVISIONING, value: /etc/grafana/provisioning }
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet: { path: /api/health, port: 3000 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: donnees, mountPath: /var/lib/grafana }
+            - { name: temporaire, mountPath: /tmp }
+            - { name: sources, mountPath: /etc/grafana/provisioning/datasources }
+            - { name: fournisseur, mountPath: /etc/grafana/provisioning/dashboards }
+            - { name: tableaux, mountPath: /var/lib/grafana-tableaux }
+      volumes:
+        - name: temporaire
+          emptyDir: {}
+        - name: sources
+          configMap: { name: grafana-sources }
+        - name: fournisseur
+          configMap: { name: grafana-fournisseur }
+        - name: tableaux
+          configMap: { name: grafana-tableaux }
+  volumeClaimTemplates:
+    - metadata:
+        name: donnees
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 1Gi }

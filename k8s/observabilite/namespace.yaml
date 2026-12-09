@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observabilite
+  labels:
+    # Fluent Bit lit les journaux sur le disque du nœud, ce que le niveau « restricted » interdit.
+    # Tous les autres pods respectent quand même ce niveau : Kubernetes avertit sinon.
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted

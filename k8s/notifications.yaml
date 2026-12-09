@@ -20,6 +20,9 @@ spec:
   template:
     metadata:
       labels: { app: notifications }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3002"
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false

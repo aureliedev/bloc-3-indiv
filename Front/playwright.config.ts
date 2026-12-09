@@ -13,7 +13,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: minikube ?? "http://localhost:3100",
+    baseURL: minikube ?? "http://localhost:3110",
     // Le navigateur de test ne connaît pas l'autorité locale du cluster.
     ignoreHTTPSErrors: !!minikube,
     locale: "fr-FR",

@@ -2,7 +2,7 @@
 
 Prototype de la plateforme de **La Petite Maison de l'Épouvante** : un espace de troc où un membre publie un article à échanger ou à donner, et où les personnes intéressées par sa catégorie reçoivent une notification.
 
-Le projet avance par étapes. Le back, ses bases PostgreSQL, le front, la connexion par Keycloak, les notifications par Kafka, le pipeline CI/CD et le déploiement sur Minikube sont en place. La suite : l'observabilité.
+Le projet avance par étapes. Le back, ses bases PostgreSQL, le front, la connexion par Keycloak, les notifications par Kafka, le pipeline CI/CD, le déploiement sur Minikube et la supervision sont en place. La suite : tests de charge, audit et soutenance.
 
 | Dossier | Contenu | Technologies |
 |---|---|---|
@@ -10,6 +10,7 @@ Le projet avance par étapes. Le back, ses bases PostgreSQL, le front, la connex
 | [`Back/`](Back/) | Microservices, base de données et messages | Node 24, Express 5, TypeScript, PostgreSQL 17, Kafka 4 |
 | [`.github/workflows/`](.github/workflows/) | Pipeline CI/CD | GitHub Actions |
 | [`k8s/`](k8s/) | Déploiement sur Kubernetes | Minikube, Traefik, cert-manager |
+| [`Monitoring/`](Monitoring/) | Supervision : mesures, alertes, tableaux de bord, journaux | Prometheus, Grafana, Loki, Fluent Bit, rsyslog |
 | [`outils/`](outils/) | Scripts utilisés sur le poste et dans le pipeline | Bash, SonarQube, Trivy |
 | [`docs/`](docs/) | Journal des choix, difficultés et limites | Markdown |
 
@@ -150,6 +151,7 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
 | `Back` | `npm run sonar` | Lance les tests, puis analyse le code avec SonarQube (Docker requis) |
 | `Back` | `npm run sonar:down` | Arrête SonarQube en conservant ses résultats |
 | `Back` | `npm run trivy` | Cherche les vulnérabilités du dépôt et des images (après `docker:up`) |
+| `Back` | `npm run observabilite:up` / `observabilite:down` | Démarre / arrête Prometheus et Grafana |
 | `Back` | `npm run db:up` / `db:down` | Démarre / arrête PostgreSQL seul |
 
 Avant le premier `npm run test:e2e`, installez le navigateur de test depuis `Front` : `npx playwright install chromium`.
@@ -183,7 +185,7 @@ outils/minikube.sh arreter             # conserve les données
 outils/minikube.sh supprimer           # supprime le cluster et ses données
 ```
 
-Le script crée un cluster séparé, nommé `bloc-3-indiv`, et y installe les images publiées par le pipeline. Le site est sur **https://epouvante.localhost**, avec les mêmes comptes que Docker Compose mais une base différente. Les deux peuvent tourner ensemble ; le cluster utilise environ 3 Go de mémoire.
+Le script crée un cluster séparé, nommé `bloc-3-indiv`, et y installe les images publiées par le pipeline. Le site est sur **https://epouvante.localhost**, avec les mêmes comptes que Docker Compose mais une base différente. Le cluster réserve 5 Go de mémoire. Avec 8 Go pour Docker, arrêtez-le (`outils/minikube.sh arreter`) avant `npm run test:e2e` ou `npm run sonar` : sinon, les tests échouent faute de mémoire.
 
 **Certificat :** le navigateur affiche un avertissement, car le certificat vient d'une autorité locale. Vous pouvez l'accepter, ou faire confiance à cette autorité sur macOS :
 
@@ -202,6 +204,35 @@ kubectl --context bloc-3-indiv -n epouvante get pods,hpa
 
 ```bash
 kubectl --context bloc-3-indiv -n epouvante port-forward svc/keycloak 8091:8080
+```
+
+## Supervision
+
+| Outil | Rôle | Historique |
+|---|---|---|
+| Prometheus | Relève les mesures toutes les 15 s et évalue les alertes | 90 jours (4 Go au plus) |
+| Grafana | Tableaux de bord et alertes | 90 jours |
+| Loki | Journaux consultables dans Grafana | 90 jours |
+| rsyslog | Archive des journaux, un fichier par service et par jour | 90 jours |
+| Fluent Bit | Recueille les journaux des conteneurs et les envoie à Loki et à rsyslog | |
+
+**Sur Minikube** (tout est installé par `outils/minikube.sh deployer`) : Grafana sur https://grafana.epouvante.localhost, utilisateur `admin`, mot de passe `GRAFANA_ADMIN_PASSWORD` dans `Back/.env`. Prometheus, Loki et rsyslog ne sont pas exposés.
+
+**Avec Docker Compose** : `npm run observabilite:up`, depuis `Back`, puis Grafana sur http://localhost:3300 et Prometheus sur http://localhost:9095. Seuls les mesures et les tableaux *Vue d'ensemble* et *Services* y sont disponibles.
+
+**Tableaux de bord** (dossier *Épouvante*) :
+- *Vue d'ensemble* : les 4 indicateurs clés (disponibilité, taux d'erreurs, temps de réponse, délai de notification) et l'activité ;
+- *Services* : détail par microservice, Kafka et connexions Keycloak ;
+- *Kubernetes* : processeur, mémoire, réplicas, certificats ;
+- *Journaux* : recherche dans les journaux de tous les conteneurs.
+
+**Alertes** : 8 règles, testées dans le pipeline. Que faire pour chacune : [docs/alertes.md](docs/alertes.md).
+
+**Lire l'archive syslog :**
+
+```bash
+kubectl --context bloc-3-indiv -n observabilite exec syslog-0 -c rsyslog -- ls -R /var/log/epouvante
+kubectl --context bloc-3-indiv -n observabilite exec syslog-0 -c rsyslog -- tail /var/log/epouvante/annonces/2026-12-09.log
 ```
 
 ## Base de données

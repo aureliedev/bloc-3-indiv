@@ -17,3 +17,8 @@ providers:
 resources:
   requests: { cpu: 50m, memory: 64Mi }
   limits: { memory: 256Mi }
+# Mesures (port 9100, non exposé), lues par Prometheus
+deployment:
+  podAnnotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9100"

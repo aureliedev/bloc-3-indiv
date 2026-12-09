@@ -27,6 +27,12 @@ export interface Annonce extends NouvelleAnnonce {
 
 export type EnvoyerEvenements = (evenements: AnnoncePubliee[]) => Promise<void>;
 
+export interface EtatEvenements {
+  nombre: number;
+  /** Âge de l'événement le plus ancien, 0 s'il n'y en a aucun. */
+  plusAncienSecondes: number;
+}
+
 export interface DepotAnnonces {
   /** Enregistre l'annonce et son événement ensemble : soit les deux, soit aucun. */
   ajouter(annonce: Annonce, evenement: AnnoncePubliee): Promise<void>;
@@ -35,6 +41,8 @@ export interface DepotAnnonces {
    * Une panne juste après l'envoi peut provoquer un second envoi, jamais une perte.
    */
   transmettreEvenements(envoyer: EnvoyerEvenements): Promise<number>;
+  /** Événements en attente d'envoi à Kafka. */
+  etatEvenements(): Promise<EtatEvenements>;
   /** Annonces visibles, de la plus récente à la plus ancienne. */
   listerPubliees(categorie?: Categorie): Promise<Annonce[]>;
   /** Renvoie l'annonce masquée, ou undefined si elle n'existe pas. */
@@ -43,9 +51,12 @@ export interface DepotAnnonces {
 
 export class ServiceAnnonces {
   readonly #depot: DepotAnnonces;
+  readonly #surPublication: (annonce: Annonce) => void;
 
-  constructor(depot: DepotAnnonces) {
+  /** surPublication est appelé après chaque publication réussie (mesures). */
+  constructor(depot: DepotAnnonces, surPublication: (annonce: Annonce) => void = () => {}) {
     this.#depot = depot;
+    this.#surPublication = surPublication;
   }
 
   async publier(auteur: Utilisateur, donnees: NouvelleAnnonce): Promise<Annonce> {
@@ -65,6 +76,7 @@ export class ServiceAnnonces {
       categorie: annonce.categorie,
       publieeLe: annonce.publieeLe,
     });
+    this.#surPublication(annonce);
     return annonce;
   }
 

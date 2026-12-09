@@ -1,0 +1,67 @@
+# Tests des alertes : promtool test rules alertes.test.yml (lancé par le pipeline)
+rule_files: [alertes.yml]
+evaluation_interval: 15s
+
+tests:
+  - name: un service arrêté déclenche une alerte après 1 minute
+    interval: 15s
+    input_series:
+      - series: 'up{app="annonces", instance="10.0.0.1:3001"}'
+        values: "1 1 0 0 0 0 0 0"
+    alert_rule_test:
+      - { eval_time: 45s, alertname: ServiceInjoignable, exp_alerts: [] }
+      - eval_time: 1m45s
+        alertname: ServiceInjoignable
+        exp_alerts:
+          - exp_labels: { severite: critique, app: annonces, instance: "10.0.0.1:3001" }
+            exp_annotations: { resume: "annonces ne répond plus (10.0.0.1:3001)" }
+
+  - name: des erreurs au-delà de 5 % pendant 5 minutes déclenchent une alerte
+    interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_count{app="annonces", statut="200"}'
+        values: "0+90x15"
+      - series: 'http_request_duration_seconds_count{app="annonces", statut="500"}'
+        values: "0+10x15"
+    alert_rule_test:
+      - { eval_time: 4m, alertname: TauxErreursEleve, exp_alerts: [] }
+      - eval_time: 12m
+        alertname: TauxErreursEleve
+        exp_alerts:
+          - exp_labels: { severite: critique, app: annonces }
+            exp_annotations: { resume: "Plus de 5 % d'erreurs sur annonces (10%)" }
+
+  - name: 2 % d'erreurs ne déclenchent rien
+    interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_count{app="annonces", statut="200"}'
+        values: "0+98x15"
+      - series: 'http_request_duration_seconds_count{app="annonces", statut="500"}'
+        values: "0+2x15"
+    alert_rule_test:
+      - { eval_time: 15m, alertname: TauxErreursEleve, exp_alerts: [] }
+
+  - name: des événements bloqués avant Kafka déclenchent une alerte
+    interval: 1m
+    input_series:
+      - series: 'evenements_attente_max_secondes{pod="annonces-1"}'
+        values: "0 60 120 180 240 300 360 420 480"
+    alert_rule_test:
+      - { eval_time: 5m, alertname: EvenementsBloques, exp_alerts: [] }
+      - eval_time: 7m
+        alertname: EvenementsBloques
+        exp_alerts:
+          - exp_labels: { severite: critique }
+            exp_annotations: { resume: "Des annonces attendent depuis plus de 5 minutes d'être envoyées à Kafka" }
+
+  - name: un certificat qui expire dans 5 jours déclenche une alerte
+    interval: 1m
+    input_series:
+      - series: 'certmanager_certificate_expiration_timestamp_seconds{name="certificat-site"}'
+        values: "432000x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CertificatBientotExpire
+        exp_alerts:
+          - exp_labels: { severite: critique, name: certificat-site }
+            exp_annotations: { resume: "Le certificat certificat-site expire dans moins de 7 jours" }

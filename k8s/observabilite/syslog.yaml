@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: syslog
+spec:
+  selector: { app: syslog }
+  ports:
+    - port: 1514
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: syslog
+spec:
+  serviceName: syslog
+  selector:
+    matchLabels: { app: syslog }
+  template:
+    metadata:
+      labels: { app: syslog }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: rsyslog
+          # VERSION est remplacé par outils/minikube.sh
+          image: ghcr.io/aureliedev/bloc-3-indiv-syslog:VERSION
+          ports:
+            - containerPort: 1514
+          readinessProbe:
+            tcpSocket: { port: 1514 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: journaux, mountPath: /var/log/epouvante }
+            - { name: temporaire, mountPath: /tmp }
+        # Supprime chaque jour les fichiers de plus de 90 jours
+        - name: nettoyage
+          image: ghcr.io/aureliedev/bloc-3-indiv-syslog:VERSION
+          command: ["sh", "-c", "while true; do find /var/log/epouvante -type f -mtime +89 -delete; sleep 86400; done"]
+          resources:
+            requests: { cpu: 5m, memory: 8Mi }
+            limits: { memory: 32Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: journaux, mountPath: /var/log/epouvante }
+      volumes:
+        - name: temporaire
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: journaux
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 2Gi }

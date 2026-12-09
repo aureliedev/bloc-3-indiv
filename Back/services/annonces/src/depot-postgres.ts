@@ -1,6 +1,6 @@
 import type { AnnoncePubliee, Categorie } from "@epouvante/commun";
 import type { Pool, PoolClient } from "pg";
-import type { Annonce, DepotAnnonces, EnvoyerEvenements } from "./annonce.ts";
+import type { Annonce, DepotAnnonces, EnvoyerEvenements, EtatEvenements } from "./annonce.ts";
 
 type Ligne = Omit<Annonce, "publieeLe"> & { publieeLe: Date };
 
@@ -37,6 +37,13 @@ export class DepotAnnoncesPostgres implements DepotAnnonces {
       await client.query("DELETE FROM evenements WHERE id = ANY($1::bigint[])", [rows.map((r) => r.id)]);
       return rows.length;
     });
+  }
+
+  async etatEvenements(): Promise<EtatEvenements> {
+    const { rows } = await this.#pool.query<{ nombre: number; age: number }>(
+      "SELECT count(*)::int AS nombre, coalesce(extract(epoch FROM now() - min(cree_le)), 0)::float AS age FROM evenements",
+    );
+    return { nombre: rows[0]!.nombre, plusAncienSecondes: rows[0]!.age };
   }
 
   async #transaction<T>(action: (client: PoolClient) => Promise<T>): Promise<T> {

@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: epouvante
+    folder: Épouvante
+    type: file
+    # Les tableaux sont décrits par fichier : une modification dans Grafana n'est pas conservée.
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana-tableaux

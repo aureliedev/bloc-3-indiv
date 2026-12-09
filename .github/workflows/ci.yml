@@ -81,6 +81,8 @@ jobs:
         with:
           persist-credentials: false
       - run: outils/trivy.sh fichiers
+      - name: Règles d'alerte (syntaxe et tests)
+        run: outils/tester-alertes.sh
 
   sonarqube:
     name: Qualité du code (SonarQube)
@@ -141,11 +143,15 @@ jobs:
             Front/test-results
           if-no-files-found: ignore
           retention-days: 7
+      - name: Image du serveur syslog
+        run: docker build -t bloc-3-indiv-e2e-syslog Monitoring/syslog
       - name: Vulnérabilités des images (Trivy)
         run: outils/trivy.sh images bloc-3-indiv-e2e
       - name: Mise de côté des images testées
         if: github.event_name == 'push'
-        run: docker save bloc-3-indiv-e2e-front bloc-3-indiv-e2e-back-annonces bloc-3-indiv-e2e-back-notifications | gzip > images.tar.gz
+        run: |
+          docker save bloc-3-indiv-e2e-front bloc-3-indiv-e2e-back-annonces bloc-3-indiv-e2e-back-notifications \
+            bloc-3-indiv-e2e-syslog | gzip > images.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push'
         with:
@@ -173,7 +179,7 @@ jobs:
         run: |
           gunzip -c images.tar.gz | docker load
           echo "$JETON" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for nom in front back-annonces back-notifications; do
+          for nom in front back-annonces back-notifications syslog; do
             image="ghcr.io/${GITHUB_REPOSITORY,,}-$nom"
             # Le commit identifie une version précise ; la branche désigne la plus récente.
             for version in "$GITHUB_SHA" "$GITHUB_REF_NAME"; do
@@ -200,6 +206,8 @@ jobs:
       - run: outils/creer-env.sh
       - name: Déploiement
         run: outils/minikube.sh deployer "$GITHUB_SHA"
+      - name: Supervision (mesures et journaux reçus)
+        run: outils/minikube.sh verifier
       - run: npm ci
         working-directory: Front
       - run: npx playwright install --with-deps chromium
@@ -211,6 +219,7 @@ jobs:
         if: failure()
         run: |
           kubectl --context bloc-3-indiv get pods -A
+          kubectl --context bloc-3-indiv get events -n observabilite --sort-by=.lastTimestamp | tail -20
           kubectl --context bloc-3-indiv get events -n epouvante --sort-by=.lastTimestamp | tail -30
           for app in front annonces notifications keycloak; do
             kubectl --context bloc-3-indiv logs -n epouvante -l "app=$app" --tail=20 --prefix || true

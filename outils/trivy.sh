@@ -1,7 +1,7 @@
 #!/bin/bash
 # Cherche les vulnérabilités avec Trivy et échoue s'il en reste une, haute ou critique, qui a un correctif.
 #   outils/trivy.sh fichiers          dépendances, secrets et Dockerfile du dépôt
-#   outils/trivy.sh images [préfixe]  les trois images (préfixe par défaut : bloc-3-indiv)
+#   outils/trivy.sh images [préfixe]  les images du projet (préfixe par défaut : bloc-3-indiv)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,7 +27,11 @@ case "${1:-}" in
     dossier=$(mktemp -d)
     trap 'rm -rf "$dossier"' EXIT
     echec=0
-    for nom in front back-annonces back-notifications; do
+    for nom in front back-annonces back-notifications syslog; do
+      if ! docker image inspect "$prefixe-$nom" > /dev/null 2>&1; then
+        echo "Image $prefixe-$nom absente : ignorée"
+        continue
+      fi
       echo "Image $prefixe-$nom"
       # Une archive évite de donner à Trivy l'accès à Docker.
       docker save "$prefixe-$nom" -o "$dossier/image.tar"

@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { creerApplication, schemaAnnoncePubliee } from "@epouvante/commun";
+import { creerApplication, Registry, schemaAnnoncePubliee } from "@epouvante/commun";
 import { authentificationTest, connecter } from "@epouvante/commun/test/jetons";
 import { pino } from "pino";
 import { ServiceAnnonces, type Annonce } from "../src/annonce.ts";
 import { DepotAnnoncesMemoire } from "./depot-memoire.ts";
+import { creerMetriques } from "../src/metriques.ts";
 import { creerRoutes } from "../src/routes.ts";
 
 const valide = { titre: "Figurine Nosferatu", categorie: "figurine", type: "echange" };
@@ -21,11 +22,14 @@ describe("API annonces", () => {
 
   beforeEach(async () => {
     depot = new DepotAnnoncesMemoire();
+    const registre = new Registry();
+    const metriques = creerMetriques(registre, depot);
     const app = creerApplication({
       service: "annonces",
       logger: pino({ level: "silent" }),
       authentification: authentificationTest,
-      routes: creerRoutes(new ServiceAnnonces(depot)),
+      routes: creerRoutes(new ServiceAnnonces(depot, metriques.surPublication)),
+      registre,
     });
     const serveur = app.listen(0);
     await once(serveur, "listening");
@@ -49,6 +53,18 @@ describe("API annonces", () => {
   const lister = async (filtre = "") => (await (await fetch(`${url}/annonces${filtre}`)).json()) as Annonce[];
   const masquer = (id: string, headers: Record<string, string>) =>
     fetch(`${url}/annonces/${id}/masquer`, { method: "PATCH", headers });
+
+  it("compte les publications et les événements en attente dans /metrics", async () => {
+    await publier(valide);
+    await publier({ ...valide, categorie: "film" });
+    await publier({ ...valide, categorie: "film" });
+    const metriques = await (await fetch(`${url}/metrics`)).text();
+    assert.match(metriques, /^annonces_publiees_total\{categorie="film",service="annonces"\} 2$/m);
+    assert.match(metriques, /^evenements_en_attente\{service="annonces"\} 3$/m);
+    assert.match(metriques, /^evenements_attente_max_secondes\{service="annonces"\} \d/m);
+    await lireEvenements();
+    assert.match(await (await fetch(`${url}/metrics`)).text(), /^evenements_en_attente\{service="annonces"\} 0$/m);
+  });
 
   it("publie l'annonce d'un membre et émet un événement conforme au contrat", async () => {
     const res = await publier(valide);

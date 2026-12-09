@@ -18,6 +18,9 @@ spec:
   template:
     metadata:
       labels: { app: keycloak }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9000"
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -47,6 +50,11 @@ spec:
             - { name: KC_HTTP_ENABLED, value: "true" }
             - { name: KC_PROXY_HEADERS, value: xforwarded }
             - { name: KC_HEALTH_ENABLED, value: "true" }
+            # Mesures sur le port de gestion (9000), non exposé : connexions réussies et refusées
+            - { name: KC_METRICS_ENABLED, value: "true" }
+            - { name: KC_EVENT_METRICS_USER_ENABLED, value: "true" }
+            # Journaux en JSON, comme les microservices
+            - { name: KC_LOG_CONSOLE_OUTPUT, value: json }
             - { name: KC_BOOTSTRAP_ADMIN_USERNAME, value: admin }
             - name: KC_BOOTSTRAP_ADMIN_PASSWORD
               valueFrom: { secretKeyRef: { name: epouvante, key: KEYCLOAK_ADMIN_PASSWORD } }

@@ -268,3 +268,44 @@ Les mesures sont dans la [synthèse d'expérimentation](experimentation-kubernet
 - L'en-tête HSTS n'est pas activé : avec une autorité locale, il pourrait bloquer l'accès au site.
 - Le déploiement sur le poste est lancé à la main : GitHub ne peut pas joindre le Mac.
 - Au premier démarrage, les microservices redémarrent quelques fois en attendant la base.
+
+## Étape 8 : supervision
+
+### Choix
+
+| Choix | Raison |
+|---|---|
+| Prometheus, Grafana et rsyslog, plus Loki | Les trois premiers sont imposés. Loki permet de lire les journaux dans Grafana, à côté des courbes. |
+| Une collecte des journaux (Fluent Bit), deux destinations | rsyslog pour l'archive et l'audit, Loki pour la consultation. Promtail, souvent utilisé avec Loki, n'est plus maintenu. |
+| 90 jours d'historique partout | Demande du projet. Prometheus est aussi limité à 4 Go pour ne jamais remplir le disque. |
+| Mesures métier ajoutées au code | Annonces publiées, notifications créées, événements en attente, délai de notification : les mesures techniques ne disent pas si le service rend service. |
+| Événements en attente lus en base | Tous les réplicas donnent la même valeur, et elle survit à leur redémarrage. |
+| Alertes dans Prometheus, testées par `promtool` | Elles sont versionnées et vérifiées par le pipeline, comme le code. |
+| Tableaux de bord décrits par fichier | Ils sont recréés à l'identique ; une modification faite dans Grafana n'est pas conservée. |
+| Seul Grafana est exposé, avec mot de passe | Prometheus, Loki et rsyslog restent internes, protégés par des règles réseau. |
+
+### Tests
+
+- Back : 71 tests, 96,2 % de lignes couvertes, dont les nouvelles mesures.
+- Règles d'alerte : 5 scénarios testés par `promtool`, dans le pipeline.
+- Panne réelle d'`annonces` : alerte déclenchée en 80 secondes.
+- Panne réelle de Kafka : alerte « événements bloqués » au bout de 6 min 43 s (seuil de 5 minutes, puis 1 minute de confirmation). Elle disparaît 23 s après le retour de Kafka.
+- Le déploiement de vérification du pipeline contrôle que toutes les cibles répondent et que les journaux arrivent sur le serveur syslog.
+
+### Difficultés
+
+- L'image officielle de rsyslog n'existe que pour processeur Intel : une petite image est construite et analysée par le pipeline.
+- Fluent Bit ajoute un marqueur invisible (BOM) en tête de chaque message syslog : rsyslog le retire.
+- Dans Grafana 13, un réglage vide dans un panneau empêchait l'affichage de tout le tableau de bord.
+- Le dossier de configuration a été renommé `Monitoring/` en cours d'étape : les chemins ont été mis à jour.
+- Le Grafana d'un autre projet utilise le port 3100 : la pile de tests est passée sur 3110.
+- Avec Minikube (5 Go), la pile Docker et la pile de tests en même temps, la mémoire manquait : 7 tests de connexion échouaient. Ils passent tous quand Minikube est arrêté.
+
+### Limites
+
+- Aucune alerte n'est envoyée par e-mail : elles ne sont visibles que dans Grafana.
+- Fluent Bit tourne en root (sans aucun privilège), pour lire les journaux du nœud. Le namespace `observabilite` n'impose donc pas le niveau *restricted*.
+- Les archives syslog ne sont ni signées ni protégées contre la modification.
+- Pendant une panne de Kafka, le client Kafka écrit plusieurs lignes d'erreur par seconde : cela gonfle les journaux.
+- Pas de mesures propres à PostgreSQL et à Kafka (connexions, retard de lecture) : il faudrait des exportateurs dédiés.
+- Pas de traces distribuées (OpenTelemetry) : le `requeteId` permet seulement de suivre une requête dans un service.

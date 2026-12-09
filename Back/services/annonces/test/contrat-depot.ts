@@ -68,6 +68,19 @@ export function verifierDepotAnnonces(creerDepotVide: () => Promise<DepotAnnonce
     assert.equal(await depot.transmettreEvenements(envoyer), 0);
   });
 
+  it("compte les événements en attente et l'âge du plus ancien", async () => {
+    const depot = await creerDepotVide();
+    assert.deepEqual(await depot.etatEvenements(), { nombre: 0, plusAncienSecondes: 0 });
+    const [a, b] = [annonce({}), annonce({})];
+    await depot.ajouter(a, evenement(a));
+    await depot.ajouter(b, evenement(b));
+    const etat = await depot.etatEvenements();
+    assert.equal(etat.nombre, 2);
+    assert.ok(etat.plusAncienSecondes >= 0 && etat.plusAncienSecondes < 60);
+    await depot.transmettreEvenements(async () => {});
+    assert.deepEqual(await depot.etatEvenements(), { nombre: 0, plusAncienSecondes: 0 });
+  });
+
   it("garde les événements si l'envoi échoue", async () => {
     const depot = await creerDepotVide();
     const a = annonce({});

@@ -22,6 +22,8 @@
     "sonar": "npm run test:coverage && npm --prefix ../Front run test:coverage && ../outils/sonar.sh",
     "sonar:down": "docker compose --profile qualite stop sonarqube",
     "trivy": "../outils/trivy.sh fichiers && ../outils/trivy.sh images",
+    "observabilite:up": "docker compose --profile observabilite up -d --wait prometheus grafana",
+    "observabilite:down": "docker compose --profile observabilite stop prometheus grafana",
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose stop postgres"
   },

@@ -1,0 +1,59 @@
+# Collecte dans Minikube. Les cibles sont découvertes automatiquement.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files: [/etc/prometheus/regles/alertes.yml]
+
+scrape_configs:
+  # Pods qui portent l'annotation prometheus.io/scrape: "true" (services, Keycloak, Traefik, cert-manager)
+  - job_name: pods
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: { names: [epouvante, traefik, cert-manager, observabilite] }
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        regex: "true"
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_phase]
+        regex: Running
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+        regex: (.+)
+        target_label: __metrics_path__
+      - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        regex: (.+);(\d+)
+        replacement: $1:$2
+        target_label: __address__
+      # Nom du service : étiquette « app », sinon « app.kubernetes.io/name » (Traefik, cert-manager)
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+        target_label: app
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        regex: (.+)
+        target_label: app
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+
+  # Processeur et mémoire de chaque conteneur, mesurés par le kubelet
+  - job_name: conteneurs
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    authorization: { credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token }
+    # Le kubelet de Minikube présente un certificat auto-signé.
+    tls_config: { insecure_skip_verify: true }
+    kubernetes_sd_configs:
+      - role: node
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: container_cpu_usage_seconds_total|container_memory_working_set_bytes
+        action: keep
+      - source_labels: [namespace, container]
+        regex: (epouvante|observabilite);.+
+        action: keep
+
+  # État des objets Kubernetes : réplicas, redémarrages, montée en charge
+  - job_name: kube-state-metrics
+    static_configs:
+      - targets: [kube-state-metrics:8080]

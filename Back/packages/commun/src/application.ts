@@ -12,12 +12,20 @@ interface Options {
   routes: Router;
   /** Échoue si une dépendance indispensable (la base) est inaccessible. */
   estPret?: () => Promise<unknown>;
+  /** Registre des métriques, pour que le service y ajoute les siennes. */
+  registre?: Registry;
 }
 
 /** Socle commun aux microservices : sécurité HTTP, logs, métriques, santé et erreurs. */
-export function creerApplication({ service, logger, authentification, routes, estPret }: Options): Express {
+export function creerApplication({
+  service,
+  logger,
+  authentification,
+  routes,
+  estPret,
+  registre = new Registry(),
+}: Options): Express {
   const app = express();
-  const registre = new Registry();
   registre.setDefaultLabels({ service });
   collectDefaultMetrics({ register: registre });
 

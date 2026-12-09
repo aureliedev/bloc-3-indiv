@@ -11,11 +11,13 @@ it("le relais réessaie tant que Kafka est arrêté, puis s'arrête proprement",
   const depot = new DepotAnnoncesMemoire();
   const recus: AnnoncePubliee[] = [];
   let pannes = 2;
+  let echecs = 0;
   const relais = demarrerRelais({
     depot,
     logger: pino({ level: "silent" }),
     intervalle: 1,
     pause: 1,
+    surEchec: () => echecs++,
     async envoyer(lot) {
       if (pannes-- > 0) throw new Error("Kafka arrêté");
       recus.push(...lot);
@@ -26,6 +28,7 @@ it("le relais réessaie tant que Kafka est arrêté, puis s'arrête proprement",
   await depot.ajouter(a, evenement(a));
   while (recus.length === 0) await attendre(2);
   assert.deepEqual(recus, [evenement(a)]);
+  assert.equal(echecs, 2);
 
   await relais.arreter();
   await depot.ajouter(a, evenement(a));

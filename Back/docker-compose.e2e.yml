@@ -5,7 +5,7 @@ name: bloc-3-indiv-e2e
 services:
   front:
     ports: !override
-      - "127.0.0.1:3100:3000"
+      - "127.0.0.1:3110:3000"
   keycloak:
     ports: !override
       - "127.0.0.1:8190:8080"

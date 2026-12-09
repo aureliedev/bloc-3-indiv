@@ -1,0 +1,64 @@
+# Alertes, évaluées par Prometheus et affichées dans Grafana (Alerting > Alert rules).
+# Que faire pour chacune : docs/alertes.md
+groups:
+  - name: epouvante
+    rules:
+      - alert: ServiceInjoignable
+        expr: up{app=~"annonces|notifications|keycloak"} == 0
+        for: 1m
+        labels: { severite: critique }
+        annotations:
+          resume: "{{ $labels.app }} ne répond plus ({{ $labels.instance }})"
+
+      - alert: AucunReplicaDisponible
+        expr: kube_deployment_status_replicas_available{namespace="epouvante"} == 0
+        for: 1m
+        labels: { severite: critique }
+        annotations:
+          resume: "Aucun réplica de {{ $labels.deployment }} n'est disponible"
+
+      - alert: TauxErreursEleve
+        expr: |
+          sum by (app) (rate(http_request_duration_seconds_count{statut=~"5.."}[5m]))
+            / sum by (app) (rate(http_request_duration_seconds_count[5m])) > 0.05
+        for: 5m
+        labels: { severite: critique }
+        annotations:
+          resume: "Plus de 5 % d'erreurs sur {{ $labels.app }} ({{ $value | humanizePercentage }})"
+
+      - alert: TempsReponseEleve
+        expr: |
+          histogram_quantile(0.95, sum by (app, le) (rate(http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severite: avertissement }
+        annotations:
+          resume: "{{ $labels.app }} : 5 % des réponses prennent plus de {{ $value | humanizeDuration }}"
+
+      - alert: EvenementsBloques
+        expr: max(evenements_attente_max_secondes) > 300
+        for: 1m
+        labels: { severite: critique }
+        annotations:
+          resume: "Des annonces attendent depuis plus de 5 minutes d'être envoyées à Kafka"
+
+      - alert: CertificatBientotExpire
+        expr: certmanager_certificate_expiration_timestamp_seconds - time() < 7 * 86400
+        for: 10m
+        labels: { severite: critique }
+        annotations:
+          resume: "Le certificat {{ $labels.name }} expire dans moins de 7 jours"
+
+      - alert: RedemarragesRepetes
+        expr: increase(kube_pod_container_status_restarts_total{namespace="epouvante"}[15m]) > 3
+        labels: { severite: avertissement }
+        annotations:
+          resume: "{{ $labels.pod }} a redémarré plus de 3 fois en 15 minutes"
+
+      - alert: CapaciteMaximale
+        expr: |
+          kube_horizontalpodautoscaler_status_current_replicas{namespace="epouvante"}
+            >= kube_horizontalpodautoscaler_spec_max_replicas{namespace="epouvante"}
+        for: 15m
+        labels: { severite: avertissement }
+        annotations:
+          resume: "{{ $labels.horizontalpodautoscaler }} est au nombre maximal de réplicas depuis 15 minutes"

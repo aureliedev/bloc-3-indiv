@@ -1,0 +1,34 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: observabilite
+resources:
+  - namespace.yaml
+  - reseau.yaml
+  - prometheus.yaml
+  - kube-state-metrics.yaml
+  - loki.yaml
+  - syslog.yaml
+  - fluent-bit.yaml
+  - grafana.yaml
+  - entree.yaml
+
+# Mêmes fichiers que Docker Compose, dans le dossier Monitoring/
+configMapGenerator:
+  - name: prometheus
+    files: [prometheus.yml=../../Monitoring/prometheus/kubernetes.yml]
+  - name: alertes
+    files: [../../Monitoring/prometheus/alertes.yml]
+  - name: loki
+    files: [../../Monitoring/loki/loki.yml]
+  - name: fluent-bit
+    files: [../../Monitoring/fluent-bit/fluent-bit.conf, ../../Monitoring/fluent-bit/parsers.conf]
+  - name: grafana-sources
+    files: [sources.yml=../../Monitoring/grafana/sources-kubernetes.yml]
+  - name: grafana-fournisseur
+    files: [../../Monitoring/grafana/tableaux.yml]
+  - name: grafana-tableaux
+    files:
+      - ../../Monitoring/grafana/tableaux/vue-ensemble.json
+      - ../../Monitoring/grafana/tableaux/services.json
+      - ../../Monitoring/grafana/tableaux/kubernetes.json
+      - ../../Monitoring/grafana/tableaux/journaux.json

@@ -6,13 +6,15 @@ interface Options {
   depot: Pick<DepotAnnonces, "transmettreEvenements">;
   envoyer: EnvoyerEvenements;
   logger: Logger;
+  /** Appelé à chaque échec d'envoi (mesures). */
+  surEchec?: () => void;
   /** Délais en millisecondes, entre deux lectures et après un échec. */
   intervalle?: number;
   pause?: number;
 }
 
 /** Transmet en continu les événements enregistrés en base. Si Kafka est arrêté, ils attendent. */
-export function demarrerRelais({ depot, envoyer, logger, intervalle = 500, pause = 3000 }: Options) {
+export function demarrerRelais({ depot, envoyer, logger, surEchec, intervalle = 500, pause = 3000 }: Options) {
   const arret = new AbortController();
   const boucle = (async () => {
     while (!arret.signal.aborted) {
@@ -25,6 +27,7 @@ export function demarrerRelais({ depot, envoyer, logger, intervalle = 500, pause
         }
       } catch (err) {
         logger.warn({ err }, "événements non transmis, nouvel essai");
+        surEchec?.();
         delai = pause;
       }
       await attendre(delai, undefined, { signal: arret.signal }).catch(() => {});
