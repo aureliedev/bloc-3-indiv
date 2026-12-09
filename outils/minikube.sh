@@ -37,6 +37,32 @@ demarrer() {
   k apply -f k8s/socle/autorite.yaml
 }
 
+# Explique pourquoi une ressource n'est pas prête : état des pods, événements, journaux.
+# Dans GitHub Actions, le résumé devient aussi une annotation (lisible sans ouvrir les journaux).
+diagnostiquer() {
+  local espace=$1 ressource=$2 app resume
+  app=${ressource#*/}
+  echo "::group::Diagnostic de $ressource"
+  k get pods -n "$espace" -o wide || true
+  k describe pods -n "$espace" -l "app=$app" || true
+  k logs -n "$espace" -l "app=$app" --all-containers --prefix --tail=50 || true
+  k logs -n "$espace" -l "app=$app" --all-containers --prefix --tail=50 --previous 2> /dev/null || true
+  echo "::endgroup::"
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    resume=$({
+      k get pods -n "$espace" -l "app=$app" -o 'custom-columns=POD:.metadata.name,PHASE:.status.phase,ATTENTE:.status.containerStatuses[*].state.waiting.reason,ARRET:.status.containerStatuses[*].lastState.terminated.reason,REDEMARRAGES:.status.containerStatuses[*].restartCount'
+      k get events -n "$espace" --field-selector type=Warning --sort-by=.lastTimestamp | tail -8
+      k logs -n "$espace" -l "app=$app" --all-containers --prefix --tail=10
+    } 2>&1 | cut -c1-300 | awk '{ gsub(/%/, "%25"); printf "%s%%0A", $0 }')
+    echo "::error title=$ressource pas prête::$resume"
+  fi
+}
+
+attendre() {
+  local espace=$1 ressource=$2 delai=$3
+  k rollout status -n "$espace" "$ressource" --timeout="$delai" || { diagnostiquer "$espace" "$ressource"; return 1; }
+}
+
 deployer() {
   local version=$1 ressource
   k apply -f k8s/namespace.yaml
@@ -54,11 +80,11 @@ deployer() {
 
   for ressource in statefulset/postgres statefulset/kafka deployment/keycloak \
     deployment/annonces deployment/notifications deployment/front; do
-    k rollout status -n "$ESPACE" "$ressource" --timeout=10m
+    attendre "$ESPACE" "$ressource" 10m
   done
   for ressource in statefulset/prometheus statefulset/loki statefulset/syslog statefulset/grafana \
     deployment/kube-state-metrics daemonset/fluent-bit; do
-    k rollout status -n observabilite "$ressource" --timeout=10m
+    attendre observabilite "$ressource" 10m
   done
   k wait -n "$ESPACE" --for=condition=Ready certificate/certificat-site --timeout=2m
   k wait -n observabilite --for=condition=Ready certificate/certificat-grafana --timeout=2m
