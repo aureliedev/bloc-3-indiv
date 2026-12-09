@@ -224,6 +224,10 @@ jobs:
           for app in front annonces notifications keycloak; do
             kubectl --context bloc-3-indiv logs -n epouvante -l "app=$app" --tail=20 --prefix || true
           done
+          for app in prometheus loki syslog grafana fluent-bit; do
+            kubectl --context bloc-3-indiv describe pods -n observabilite -l "app=$app" | sed -n '/^Containers:/,/^Conditions:/p;/^Events:/,$p' || true
+            kubectl --context bloc-3-indiv logs -n observabilite -l "app=$app" --all-containers --tail=20 --prefix || true
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
