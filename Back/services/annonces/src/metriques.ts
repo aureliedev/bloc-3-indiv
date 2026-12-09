@@ -15,22 +15,24 @@ export function creerMetriques(registre: Registry, depot: Pick<DepotAnnonces, "e
     registers: [registre],
   });
   // Lus en base à chaque collecte : tous les réplicas voient la même valeur.
-  new Gauge({
+  const enAttente = new Gauge({
     name: "evenements_en_attente",
     help: "Événements pas encore transmis à Kafka",
-    registers: [registre],
+    registers: [],
     async collect() {
       this.set((await depot.etatEvenements()).nombre);
     },
   });
-  new Gauge({
+  const attenteMax = new Gauge({
     name: "evenements_attente_max_secondes",
     help: "Âge de l'événement en attente le plus ancien, en secondes",
-    registers: [registre],
+    registers: [],
     async collect() {
       this.set((await depot.etatEvenements()).plusAncienSecondes);
     },
   });
+  registre.registerMetric(enAttente);
+  registre.registerMetric(attenteMax);
 
   return {
     surPublication: (annonce: Annonce) => publiees.inc({ categorie: annonce.categorie }),

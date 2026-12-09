@@ -300,6 +300,7 @@ Les mesures sont dans la [synthèse d'expérimentation](experimentation-kubernet
 - Le dossier de configuration a été renommé `Monitoring/` en cours d'étape : les chemins ont été mis à jour.
 - Le Grafana d'un autre projet utilise le port 3100 : la pile de tests est passée sur 3110.
 - Avec Minikube (5 Go), la pile Docker et la pile de tests en même temps, la mémoire manquait : 7 tests de connexion échouaient. Ils passent tous quand Minikube est arrêté.
+- Après le push, la porte qualité SonarQube a bloqué le pipeline : deux jauges créées sans être réutilisées (règle S1848). Elles sont maintenant enregistrées explicitement dans le registre de mesures.
 
 ### Limites
 
