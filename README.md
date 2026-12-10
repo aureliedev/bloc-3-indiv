@@ -2,7 +2,7 @@
 
 Prototype de la plateforme de **La Petite Maison de l'Épouvante** : un espace de troc où un membre publie un article à échanger ou à donner, et où les personnes intéressées par sa catégorie reçoivent une notification.
 
-Le projet avance par étapes. Le back, ses bases PostgreSQL, le front, la connexion par Keycloak, les notifications par Kafka, le pipeline CI/CD, le déploiement sur Minikube et la supervision sont en place. La suite : tests de charge, audit et soutenance.
+Le projet avance par étapes. Le back, ses bases PostgreSQL, le front, la connexion par Keycloak, les notifications par Kafka, le pipeline CI/CD, le déploiement sur Minikube, la supervision, les tests de charge et l'audit de sécurité sont en place. La suite : la soutenance.
 
 | Dossier | Contenu | Technologies |
 |---|---|---|
@@ -11,8 +11,8 @@ Le projet avance par étapes. Le back, ses bases PostgreSQL, le front, la connex
 | [`.github/workflows/`](.github/workflows/) | Pipeline CI/CD | GitHub Actions |
 | [`k8s/`](k8s/) | Déploiement sur Kubernetes | Minikube, Traefik, cert-manager |
 | [`Monitoring/`](Monitoring/) | Supervision : mesures, alertes, tableaux de bord, journaux | Prometheus, Grafana, Loki, Fluent Bit, rsyslog |
-| [`outils/`](outils/) | Scripts utilisés sur le poste et dans le pipeline | Bash, SonarQube, Trivy |
-| [`docs/`](docs/) | Journal des choix, difficultés et limites | Markdown |
+| [`outils/`](outils/) | Scripts utilisés sur le poste et dans le pipeline, tests de charge | Bash, SonarQube, Trivy, JMeter |
+| [`docs/`](docs/) | Journal des choix, difficultés et limites ; audit de sécurité et tests de charge | Markdown |
 
 ## Prérequis
 
@@ -79,7 +79,7 @@ Le navigateur ne contacte jamais les microservices : c'est le serveur Next.js qu
 
 | Service | Route | Accès | Rôle |
 |---|---|---|---|
-| `annonces` | `GET /annonces?categorie=film` | public | Lister les annonces (filtre facultatif) |
+| `annonces` | `GET /annonces?categorie=film` | public | Lister les 50 annonces les plus récentes (filtre facultatif) |
 | `annonces` | `POST /annonces` | `membre` | Publier une annonce |
 | `annonces` | `PATCH /annonces/:id/masquer` | `admin` | Masquer une annonce |
 | `notifications` | `GET /interets` | `membre` | Lire ses centres d'intérêt |
@@ -234,6 +234,12 @@ kubectl --context bloc-3-indiv -n epouvante port-forward svc/keycloak 8091:8080
 kubectl --context bloc-3-indiv -n observabilite exec syslog-0 -c rsyslog -- ls -R /var/log/epouvante
 kubectl --context bloc-3-indiv -n observabilite exec syslog-0 -c rsyslog -- tail /var/log/epouvante/annonces/2026-12-09.log
 ```
+
+## Tests de charge
+
+Sur Minikube déployé, depuis la racine du projet : `outils/charge.sh` (30 visiteurs et 10 membres pendant 5 minutes ; à modifier par exemple avec `-Jvisiteurs=150`). Le script échoue si plus de 1 % des requêtes échouent ou si le 95e centile dépasse 1 s. Rapport HTML : `outils/resultats/rapport/index.html`.
+
+Résultats, audit de sécurité et plan de remédiation : [docs/audit-securite.md](docs/audit-securite.md).
 
 ## Base de données
 

@@ -25,6 +25,9 @@ export interface Annonce extends NouvelleAnnonce {
   publieeLe: string;
 }
 
+/** Nombre maximal d'annonces renvoyées par la liste : sa durée ne grandit pas avec le nombre d'annonces. */
+export const LIMITE_LISTE = 50;
+
 export type EnvoyerEvenements = (evenements: AnnoncePubliee[]) => Promise<void>;
 
 export interface EtatEvenements {
@@ -43,7 +46,7 @@ export interface DepotAnnonces {
   transmettreEvenements(envoyer: EnvoyerEvenements): Promise<number>;
   /** Événements en attente d'envoi à Kafka. */
   etatEvenements(): Promise<EtatEvenements>;
-  /** Annonces visibles, de la plus récente à la plus ancienne. */
+  /** Annonces visibles, de la plus récente à la plus ancienne, au plus LIMITE_LISTE. */
   listerPubliees(categorie?: Categorie): Promise<Annonce[]>;
   /** Renvoie l'annonce masquée, ou undefined si elle n'existe pas. */
   masquer(id: string): Promise<Annonce | undefined>;

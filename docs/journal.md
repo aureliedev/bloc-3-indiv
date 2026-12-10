@@ -312,3 +312,38 @@ Les mesures sont dans la [synthèse d'expérimentation](experimentation-kubernet
 - Pendant une panne de Kafka, le client Kafka écrit plusieurs lignes d'erreur par seconde : cela gonfle les journaux.
 - Pas de mesures propres à PostgreSQL et à Kafka (connexions, retard de lecture) : il faudrait des exportateurs dédiés.
 - Pas de traces distribuées (OpenTelemetry) : le `requeteId` permet seulement de suivre une requête dans un service.
+
+## Étape 9 : tests de charge et audit de sécurité
+
+### Choix
+
+- **JMeter dans un conteneur**, construit par le script à partir de l'archive d'Apache vérifiée par son empreinte : rien à installer sur le poste. Pour une preuve de concept, deux fichiers seulement : le plan (`outils/charge.jmx`) et son script.
+- **Tests par l'entrée publique en HTTPS**, comme un navigateur : la mesure couvre Traefik, le front, Keycloak, les microservices, PostgreSQL et Kafka. Tester les microservices seuls aurait caché le goulet d'étranglement (le front).
+- **Connexion par le vrai parcours Keycloak**, sans ouvrir de raccourci (connexion directe par mot de passe sur l'API) qui aurait affaibli la sécurité pour les besoins du test.
+- **Scénario volontairement simple** : visiteurs qui consultent la liste, membres connectés qui lisent leurs notifications. La publication, mesurée au début, a été retirée du plan : elle obligeait à recopier les champs cachés de Next.js.
+- **Vérification du contenu de chaque réponse** : une page d'erreur renvoyée avec le code 200 compte comme une erreur.
+- **Objectifs vérifiés par le script** : 1 % d'erreurs et 1 s au 95e centile au plus.
+- **Audit** avec la grille OWASP Top 10, appuyé sur SonarQube, Trivy, `npm audit`, les essais `curl` et les tests de charge (la disponibilité fait partie de la sécurité).
+- **Corrections à l'entrée du cluster** (HSTS, limite de débit) par des *middlewares* Traefik, pour couvrir d'un coup le site, Keycloak et Grafana.
+
+### Tests
+
+- Palier nominal (30 visiteurs et 10 membres, 5 min) : 0 % d'erreur, 95e centile 163 ms (468 ms avant les corrections), objectifs atteints.
+- Test de stress (150 visiteurs et 30 membres) : a révélé la liste sans limite et les redémarrages en cascade ; au-delà d'environ 14 pages par seconde, la machine sature.
+- Nouveau test du contrat des dépôts : la liste ne renvoie que les 50 annonces les plus récentes, en mémoire et sur PostgreSQL.
+- HSTS vérifié avec `curl -skI https://epouvante.localhost/`.
+
+### Difficultés
+
+- JMeter n'a pas de fonction de tirage au sort sans greffon : remplacée par un petit script Groovy.
+- La première vérification de la liste cherchait son titre, présent même quand les annonces ne se chargeaient pas : des erreurs passaient pour des succès. Elle cherche maintenant le filtre par catégorie, affiché seulement avec les annonces.
+- Le mot de passe de démonstration a changé dans `Back/.env` pendant l'étape : Keycloak n'importe les comptes qu'au premier démarrage, il a fallu les mettre à jour dans le cluster (`kcadm.sh set-password`).
+- Sous forte charge, Keycloak était tué par sa sonde de vie (délai par défaut de 1 s), ce qui provoquait une panne de plusieurs minutes.
+- La machine exécutait à la fois le cluster, JMeter et d'autres programmes : au-delà du palier nominal, les résultats variaient fortement d'un essai à l'autre.
+
+### Limites
+
+- Les mesures viennent d'un portable : ce sont des ordres de grandeur, pas la capacité d'une production.
+- La limite de débit est par adresse IP ; en local, tous les clients ont la même adresse.
+- Les autres constats de l'audit (limite de publications par membre, secrets chiffrés, SSO pour Grafana, double authentification…) sont planifiés, pas réalisés : voir [audit-securite.md](audit-securite.md).
+- Les tests de charge ne tournent pas dans le pipeline : trop longs, et les machines de GitHub n'ont pas des performances stables.

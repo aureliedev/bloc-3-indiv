@@ -1,6 +1,12 @@
 import type { AnnoncePubliee, Categorie } from "@epouvante/commun";
 import type { Pool, PoolClient } from "pg";
-import type { Annonce, DepotAnnonces, EnvoyerEvenements, EtatEvenements } from "./annonce.ts";
+import {
+  LIMITE_LISTE,
+  type Annonce,
+  type DepotAnnonces,
+  type EnvoyerEvenements,
+  type EtatEvenements,
+} from "./annonce.ts";
 
 type Ligne = Omit<Annonce, "publieeLe"> & { publieeLe: Date };
 
@@ -69,7 +75,7 @@ export class DepotAnnoncesPostgres implements DepotAnnonces {
     const { rows } = await this.#pool.query<Ligne>(
       `SELECT ${colonnes} FROM annonces
        WHERE statut = 'publiee' ${categorie ? "AND categorie = $1" : ""}
-       ORDER BY publiee_le DESC`,
+       ORDER BY publiee_le DESC LIMIT ${LIMITE_LISTE}`,
       categorie ? [categorie] : [],
     );
     return rows.map(versAnnonce);

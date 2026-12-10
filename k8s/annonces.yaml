@@ -55,6 +55,9 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 10
             timeoutSeconds: 5
+            # Une minute sans réponse : un pod surchargé mais vivant n'est pas redémarré
+            # (sous forte charge, ces redémarrages aggravaient la saturation).
+            failureThreshold: 6
           lifecycle:
             # Laisse le temps de retirer ce pod de la répartition avant de l'arrêter.
             preStop: { sleep: { seconds: 5 } }

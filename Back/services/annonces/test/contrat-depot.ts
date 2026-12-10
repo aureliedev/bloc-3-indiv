@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { AnnoncePubliee } from "@epouvante/commun";
-import type { Annonce, DepotAnnonces } from "../src/annonce.ts";
+import { LIMITE_LISTE, type Annonce, type DepotAnnonces } from "../src/annonce.ts";
 
 export const annonce = (modifications: Partial<Annonce>): Annonce => ({
   id: crypto.randomUUID(),
@@ -43,6 +43,18 @@ export function verifierDepotAnnonces(creerDepotVide: () => Promise<DepotAnnonce
     assert.deepEqual(await depot.listerPubliees(), [recente, ancienne]);
     assert.deepEqual(await depot.listerPubliees("figurine"), [ancienne]);
     assert.deepEqual(await depot.listerPubliees("bd"), []);
+  });
+
+  it(`ne renvoie que les ${LIMITE_LISTE} annonces les plus récentes`, async () => {
+    const depot = await creerDepotVide();
+    const annonces = Array.from({ length: LIMITE_LISTE + 5 }, (_, i) =>
+      annonce({ publieeLe: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString() }),
+    );
+    for (const a of annonces) await depot.ajouter(a, evenement(a));
+    const liste = await depot.listerPubliees();
+    assert.equal(liste.length, LIMITE_LISTE);
+    assert.deepEqual(liste[0], annonces.at(-1));
+    assert.deepEqual(liste.at(-1), annonces[5]);
   });
 
   it("masque une annonce et signale celle qui n'existe pas", async () => {

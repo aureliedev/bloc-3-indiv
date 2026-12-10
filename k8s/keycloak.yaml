@@ -75,9 +75,13 @@ spec:
           readinessProbe:
             httpGet: { path: /health/ready, port: 9000 }
             periodSeconds: 5
+            timeoutSeconds: 3
           livenessProbe:
             httpGet: { path: /health/live, port: 9000 }
             periodSeconds: 10
+            # Délai par défaut (1 s) trop court : sous forte charge, Keycloak était tué alors qu'il fonctionnait.
+            timeoutSeconds: 5
+            failureThreshold: 6
           resources:
             requests: { cpu: 200m, memory: 700Mi }
             limits: { memory: 1200Mi }

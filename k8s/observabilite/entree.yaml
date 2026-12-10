@@ -8,6 +8,7 @@ metadata:
     cert-manager.io/duration: 720h
     cert-manager.io/renew-before: 240h
     cert-manager.io/private-key-rotation-policy: Always
+    traefik.ingress.kubernetes.io/router.middlewares: observabilite-securite@kubernetescrd,observabilite-limite@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:
@@ -20,3 +21,26 @@ spec:
           - path: /
             pathType: Prefix
             backend: { service: { name: grafana, port: { number: 3000 } } }
+---
+# HSTS : le navigateur n'utilise plus que HTTPS pour ce site et ses sous-domaines pendant un an.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: securite
+spec:
+  headers:
+    stsSeconds: 31536000
+    stsIncludeSubdomains: true
+    contentTypeNosniff: true
+---
+# Limite le débit par adresse IP : un client seul ne peut pas saturer le site.
+# En local, Minikube fait passer tous les clients par la même adresse : la limite est alors globale.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: limite
+spec:
+  rateLimit:
+    average: 20
+    period: 1s
+    burst: 50

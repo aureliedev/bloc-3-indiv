@@ -13,7 +13,8 @@ ports:
 ingressRoute:
   dashboard: { enabled: false }
 providers:
-  kubernetesCRD: { enabled: false }
+  # Ressources Middleware de Traefik (en-têtes de sécurité, limite de débit), sans les IngressRoute
+  kubernetesCRD: { enabled: true }
 resources:
   requests: { cpu: 50m, memory: 64Mi }
   limits: { memory: 256Mi }
